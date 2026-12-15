@@ -38,17 +38,13 @@ const SYNC_KEYS = [
   "cbtResults",
   "officeMemos",
   "feeBank",
+  "schoolBankAccounts",
   "clearanceBank",
   "premiumBank"
 ];
 
 (function() {
-  if (!asooDb) {
-    console.error("Firebase failed to load! Check your script links.");
-    return;
-  }
-
-  console.log("SUCCESS: Firebase Firestore is connected!");
+  if (!asooDb) return;
   const origSetItem = localStorage.setItem.bind(localStorage);
 
   localStorage.setItem = function(key, value) {
@@ -57,8 +53,6 @@ const SYNC_KEYS = [
       asooDb.collection("asoo_platform_data").doc(key).set({
         data: value,
         updatedAt: new Date().toISOString()
-      }).then(function() {
-        console.log("Synced to cloud:", key);
       }).catch(function(err) {
         console.warn("Firebase sync warning (" + key + "):", err.message);
       });
@@ -76,9 +70,7 @@ const SYNC_KEYS = [
         asooDb.collection("asoo_platform_data").doc(key).set({
           data: localStorage.getItem(key),
           updatedAt: new Date().toISOString()
-        }).catch(function(err) {
-          console.warn("Initial upload warning (" + key + "):", err.message);
-        });
+        }).catch(function() {});
       }
     });
   });

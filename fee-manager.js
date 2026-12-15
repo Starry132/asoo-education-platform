@@ -1,9 +1,10 @@
 /* =========================================
    ASOO EDUCATION PLATFORM
-   MULTI-CURRENCY FEE & BURSARY MANAGER - PART 1
+   MULTI-CURRENCY FEE & SCHOOL BANK - PART 1
 ========================================= */
 
 const FEE_KEY = "feeBank";
+const SCHOOL_BANK_KEY = "schoolBankAccounts";
 
 const SUPPORTED_CURRENCIES = [
   { code: "NGN", symbol: "₦", name: "Nigerian Naira (₦)" },
@@ -50,13 +51,17 @@ function saveFeeRecords(list) {
   localStorage.setItem(FEE_KEY, JSON.stringify(list));
 }
 
+function getSchoolBankAccounts() {
+  return JSON.parse(localStorage.getItem(SCHOOL_BANK_KEY)) || [];
+}
+
+function saveSchoolBankAccounts(list) {
+  localStorage.setItem(SCHOOL_BANK_KEY, JSON.stringify(list));
+}
+
 function feeSameSchool(a, b) {
   return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 }
-
-/* =========================================
-   ADMIN / BURSARY FEE MANAGER
-========================================= */
 
 function feeManager() {
   let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
@@ -64,6 +69,26 @@ function feeManager() {
 
   let allFees = getFeeRecords();
   let fees = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allFees) : allFees;
+
+  let schools = JSON.parse(localStorage.getItem("schools")) || [];
+  let institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
+  let activeSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+
+  let allSchoolNames = [];
+  if (activeSchool) {
+    allSchoolNames.push(activeSchool);
+  } else {
+    schools.forEach(function(s) { if (s.name) allSchoolNames.push(s.name); });
+    institutions.forEach(function(i) { if (i.name && !allSchoolNames.includes(i.name)) allSchoolNames.push(i.name); });
+  }
+
+  let schoolBankOptions = '<option value="">-- Select School --</option>';
+  allSchoolNames.forEach(function(name) {
+    schoolBankOptions += '<option value="' + name + '"' + (activeSchool === name ? ' selected' : '') + '>' + name + '</option>';
+  });
+
+  let bankAccounts = getSchoolBankAccounts();
+  let visibleBanks = typeof filterByActiveSchool === "function" ? filterByActiveSchool(bankAccounts) : bankAccounts;
 
   let totalCollectedText = summarizeByCurrency(fees, "Paid");
   let totalPendingText = summarizeByCurrency(fees, "Unpaid");
@@ -80,8 +105,8 @@ function feeManager() {
   });
 
   let html = '<div class="card">';
-  html += '<h2>💰 Multi-Currency School Fee Manager</h2>';
-  html += '<p style="color:#666;">Assign school fees in any currency, verify payments, and issue official receipts.</p><hr>';
+  html += '<h2>💰 Multi-Currency School Fee & Bursary Manager</h2>';
+  html += '<p style="color:#666;">Set your school receiving bank account, assign fees, verify student payment proofs, and issue receipts.</p><hr>';
 
   html += '<div class="stats-grid" style="margin-bottom:20px;">';
   html += '<div class="stat-card"><h2>' + totalCollectedText + '</h2><p>✅ Total Paid</p></div>';
@@ -89,38 +114,52 @@ function feeManager() {
   html += '<div class="stat-card"><h2>' + fees.length + '</h2><p>🧾 Total Invoices</p></div>';
   html += '</div>';
 
-  html += '<h3>➕ Assign Fee / Record Payment</h3><br>';
+  html += '<h3>🏦 1. School Bursary Bank Account (Where Students Pay Fees)</h3><br>';
+  html += '<label><b>School / Institution</b></label><br>';
+  html += '<select id="bursarySchoolSelect">' + schoolBankOptions + '</select><br><br>';
+  html += '<label><b>Bank Name</b></label><br>';
+  html += '<input type="text" id="bursaryBankName" placeholder="e.g. First Bank, Zenith Bank, Moniepoint"><br><br>';
+  html += '<label><b>Account Number</b></label><br>';
+  html += '<input type="text" id="bursaryAccountNumber" placeholder="e.g. 2012345678"><br><br>';
+  html += '<label><b>Account Name</b></label><br>';
+  html += '<input type="text" id="bursaryAccountName" placeholder="e.g. St. Mary College Bursary Account"><br><br>';
+  html += '<label><b>School Online Payment Link (Optional Paystack/Flutterwave URL)</b></label><br>';
+  html += '<input type="text" id="bursaryPayLink" placeholder="https://paystack.com..."><br><br>';
+  html += '<button onclick="saveBursaryBankAccount()" style="background:#003366;color:white;">💾 Save School Bank Account</button><br><br>';
 
+  if (visibleBanks.length > 0) {
+    visibleBanks.forEach(function(b) {
+      html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:10px;border-radius:8px;margin-bottom:8px;">';
+      html += '<b>🏫 ' + b.school + ':</b> ' + b.bankName + ' • <b>' + b.accountNumber + '</b> (' + b.accountName + ')';
+      html += '</div>';
+    });
+  }
+
+  html += '<hr><br>';
+  html += '<h3>➕ 2. Assign Fee / Record Payment</h3><br>';
   html += '<label><b>Select Student</b></label><br>';
   html += '<select id="feeStudentSelect">' + studentOptions + '</select><br><br>';
-
   html += '<label><b>Fee Title</b></label><br>';
-  html += '<input type="text" id="feeTitle" placeholder="e.g. Tuition Fee, CBT Exam Fee, Acceptance Fee"><br><br>';
-
+  html += '<input type="text" id="feeTitle" placeholder="e.g. Tuition Fee, CBT Exam Fee"><br><br>';
   html += '<label><b>Academic Session</b></label><br>';
   html += '<input type="text" id="feeSession" placeholder="e.g. 2025/2026 Session"><br><br>';
-
   html += '<label><b>Currency</b></label><br>';
   html += '<select id="feeCurrency">' + currencyOptions + '</select><br><br>';
-
   html += '<label><b>Amount</b></label><br>';
   html += '<input type="number" id="feeAmount" placeholder="e.g. 25000"><br><br>';
-
   html += '<label><b>Payment Status</b></label><br>';
   html += '<select id="feeStatus">';
   html += '<option value="Unpaid">⏳ Unpaid (Bill Student)</option>';
   html += '<option value="Paid">✅ Paid (Issue Receipt Now)</option>';
   html += '</select><br><br>';
-
-  html += '<label><b>Payment Method / Reference (Optional)</b></label><br>';
-  html += '<input type="text" id="feeReference" placeholder="e.g. Bank Transfer / Cash / Ref #12345"><br><br>';
+  html += '<label><b>Payment Reference (Optional)</b></label><br>';
+  html += '<input type="text" id="feeReference" placeholder="e.g. Bank Transfer / Cash"><br><br>';
 
   html += '<button onclick="saveNewFeeRecord()">💾 Save Fee Record</button> ';
-  html += '<button onclick="location.reload()">⬅ Dashboard</button>';
-  html += '<hr><br>';
+  html += '<button onclick="location.reload()">⬅ Dashboard</button><hr><br>';
 
-  html += '<h3>📋 School Fee Records</h3><br>';
-  html += '<input type="text" id="feeSearchInput" onkeyup="filterFeeRecords()" placeholder="🔍 Search by student name, receipt ID, currency, or fee..." style="width:100%;padding:12px;margin-bottom:15px;">';
+  html += '<h3>📋 3. School Fee Invoices & Student Payment Proofs</h3><br>';
+  html += '<input type="text" id="feeSearchInput" onkeyup="filterFeeRecords()" placeholder="🔍 Search student, receipt ID, or fee..." style="width:100%;padding:12px;margin-bottom:15px;">';
   html += '<div id="feeRecordsList">';
 
   if (fees.length === 0) {
@@ -129,7 +168,7 @@ function feeManager() {
     for (let i = fees.length - 1; i >= 0; i--) {
       let f = fees[i];
       let realIndex = allFees.indexOf(f);
-      let badgeColor = f.status === "Paid" ? "#28a745" : "#dc3545";
+      let badgeColor = f.status === "Paid" ? "#28a745" : (f.status === "Pending Verification" ? "#fd7e14" : "#dc3545");
       let currCode = f.currency || "NGN";
 
       html += '<div class="fee-item-card" style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
@@ -139,11 +178,12 @@ function feeManager() {
       html += '<p><b>📚 Fee:</b> ' + f.title + ' (' + (f.session || "Current Session") + ')</p>';
       html += '<p><b>💵 Amount:</b> ' + formatMoney(f.amount, currCode) + ' (' + currCode + ')</p>';
       html += '<p><b>📌 Status:</b> <span style="color:' + badgeColor + ';font-weight:bold;">' + f.status + '</span></p>';
+      if (f.senderName) html += '<p><b>💳 Sender Name:</b> ' + f.senderName + '</p>';
       if (f.reference) html += '<p><b>🔖 Reference:</b> ' + f.reference + '</p>';
       html += '<p><b>📅 Date:</b> ' + f.date + '</p><br>';
 
       if (f.status !== "Paid") {
-        html += '<button onclick="markFeeAsPaid(' + realIndex + ')" style="background:#28a745;color:white;">✅ Mark as Paid</button> ';
+        html += '<button onclick="markFeeAsPaid(' + realIndex + ')" style="background:#28a745;color:white;">✅ Confirm & Mark Paid</button> ';
       } else {
         html += '<button onclick="printFeeReceipt(\'' + f.receiptNo + '\')" style="background:#003366;color:white;">🖨 Print Receipt</button> ';
       }
@@ -156,8 +196,40 @@ function feeManager() {
   document.getElementById("app").innerHTML = html;
 }
 /* =========================================
-   MULTI-CURRENCY FEE & BURSARY MANAGER - PART 2
+   MULTI-CURRENCY FEE & SCHOOL BANK - PART 2
 ========================================= */
+
+function saveBursaryBankAccount() {
+  let school = document.getElementById("bursarySchoolSelect").value;
+  let bankName = document.getElementById("bursaryBankName").value.trim();
+  let accountNumber = document.getElementById("bursaryAccountNumber").value.trim();
+  let accountName = document.getElementById("bursaryAccountName").value.trim();
+  let payLink = document.getElementById("bursaryPayLink").value.trim();
+
+  if (!school || !bankName || !accountNumber || !accountName) {
+    alert("⚠ Please select a school and enter Bank Name, Account Number, and Account Name.");
+    return;
+  }
+
+  let list = getSchoolBankAccounts();
+  let existingIdx = list.findIndex(function(b) { return feeSameSchool(b.school, school); });
+  let entry = {
+    school: school,
+    institution: school,
+    bankName: bankName,
+    accountNumber: accountNumber,
+    accountName: accountName,
+    payLink: payLink,
+    updatedAt: new Date().toLocaleDateString()
+  };
+
+  if (existingIdx !== -1) list[existingIdx] = entry;
+  else list.push(entry);
+
+  saveSchoolBankAccounts(list);
+  alert("✅ School bursary bank account saved for " + school + "!");
+  feeManager();
+}
 
 function saveNewFeeRecord() {
   let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
@@ -208,7 +280,7 @@ function markFeeAsPaid(index) {
   let allFees = getFeeRecords();
   if (!allFees[index]) return;
 
-  let ref = prompt("Enter payment reference / teller number (or leave blank):", allFees[index].reference || "Verified by Bursary");
+  let ref = prompt("Confirm payment reference / teller number:", allFees[index].reference || "Verified by Bursary");
   if (ref === null) return;
 
   allFees[index].status = "Paid";
@@ -235,9 +307,8 @@ function filterFeeRecords() {
     cards[i].style.display = cards[i].innerText.toLowerCase().includes(keyword) ? "block" : "none";
   }
 }
-
 /* =========================================
-   STUDENT PORTAL: VIEW FEES & PRINT RECEIPT
+   MULTI-CURRENCY FEE & SCHOOL BANK - PART 3
 ========================================= */
 
 function studentFeePortal() {
@@ -250,6 +321,8 @@ function studentFeePortal() {
 
   let studentSchool = student.institution || student.school || "";
   let allFees = getFeeRecords();
+  let bankList = getSchoolBankAccounts();
+  let schoolBank = bankList.find(function(b) { return feeSameSchool(b.school, studentSchool); });
 
   let myFees = allFees.filter(function(f) {
     let matchesStudent =
@@ -267,6 +340,20 @@ function studentFeePortal() {
   html += '<h2>💰 My School Fees & Receipts</h2>';
   html += '<p><b>Student:</b> ' + student.fullName + ' • <b>Institution:</b> ' + studentSchool + '</p><hr>';
 
+  html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:18px;">';
+  html += '<h3 style="margin-top:0;color:#003366;">🏦 Official School Payment Account (' + studentSchool + ')</h3>';
+  if (schoolBank) {
+    html += '<p><b>Bank Name:</b> ' + schoolBank.bankName + '</p>';
+    html += '<p><b>Account Number:</b> <span style="font-size:18px;font-weight:bold;color:#003366;">' + schoolBank.accountNumber + '</span></p>';
+    html += '<p><b>Account Name:</b> ' + schoolBank.accountName + '</p>';
+    if (schoolBank.payLink) {
+      html += '<br><a href="' + schoolBank.payLink + '" target="_blank" style="display:inline-block;background:#0ba4db;color:white;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:bold;">💳 Pay School Fee Online</a>';
+    }
+  } else {
+    html += '<p style="color:#666;">Your school bursary has not uploaded bank account details yet. Please contact your school office.</p>';
+  }
+  html += '</div>';
+
   html += '<div class="stats-grid" style="margin-bottom:20px;">';
   html += '<div class="stat-card"><h2>' + totalPaidText + '</h2><p>✅ Total Paid</p></div>';
   html += '<div class="stat-card"><h2>' + totalOwedText + '</h2><p>⚠ Balance Owed</p></div>';
@@ -276,7 +363,7 @@ function studentFeePortal() {
     html += '<p>No school fee invoices assigned to your account yet.</p>';
   } else {
     myFees.forEach(function(f) {
-      let color = f.status === "Paid" ? "#28a745" : "#dc3545";
+      let color = f.status === "Paid" ? "#28a745" : (f.status === "Pending Verification" ? "#fd7e14" : "#dc3545");
       let currCode = f.currency || "NGN";
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += '<p><b>🧾 Invoice/Receipt No:</b> ' + f.receiptNo + '</p>';
@@ -289,7 +376,7 @@ function studentFeePortal() {
       if (f.status === "Paid") {
         html += '<br><button onclick="printFeeReceipt(\'' + f.receiptNo + '\')" style="background:#003366;color:white;">🖨 Print Official Receipt</button>';
       } else {
-        html += '<p style="color:#856404;margin-top:8px;"><i>Please pay at the school bursary/bank and present your Invoice No (<b>' + f.receiptNo + '</b>) for confirmation.</i></p>';
+        html += '<br><button onclick="submitStudentFeeProof(\'' + f.receiptNo + '\')" style="background:#28a745;color:white;">📤 Submit Payment Proof / Reference</button>';
       }
       html += '</div>';
     });
@@ -297,8 +384,27 @@ function studentFeePortal() {
 
   html += '<br><button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
-
   document.getElementById("app").innerHTML = html;
+}
+
+function submitStudentFeeProof(receiptNo) {
+  let allFees = getFeeRecords();
+  let idx = allFees.findIndex(function(f) { return f.receiptNo === receiptNo; });
+  if (idx === -1) return;
+
+  let sender = prompt("Enter the Account Name used to transfer the fee:");
+  if (!sender || !sender.trim()) return;
+
+  let ref = prompt("Enter Transaction Reference / Teller Number:");
+  if (!ref || !ref.trim()) return;
+
+  allFees[idx].senderName = sender.trim();
+  allFees[idx].reference = ref.trim();
+  allFees[idx].status = "Pending Verification";
+  saveFeeRecords(allFees);
+
+  alert("✅ Payment proof submitted! Your school bursary will verify it and issue your official receipt.");
+  studentFeePortal();
 }
 
 function printFeeReceipt(receiptNo) {
