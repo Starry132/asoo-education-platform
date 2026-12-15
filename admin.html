@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Admin Login | CBT Study Platform</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header>
+  <h1>🛡 CBT Admin Panel</h1>
+  <p>Administrator Login</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<h2>🔐 Admin Login</h2>
+
+<label>Username</label>
+<br><br>
+
+<input
+type="text"
+id="adminUsername"
+placeholder="Enter admin username">
+
+<br><br>
+
+<label>Password</label>
+<br><br>
+
+<input
+type="password"
+id="adminPassword"
+placeholder="Enter admin password">
+
+<br><br>
+
+<button
+onclick="adminLogin()"
+style="width:100%;padding:15px;background:#dc3545;color:white;border:none;border-radius:8px;font-size:18px;">
+
+Login as Admin
+
+</button>
+
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> 
+<script src="school-guard.js"></script>
+<script src="script.js"></script>
+<script src="admin-manager.js"></script>
+
+</body>
+</html>

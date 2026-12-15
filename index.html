@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>ASOO Education Platform | Student Portal</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="library.css">
+</head>
+
+<body>
+
+<header>
+  <h1>🎓 ASOO EDUCATION PLATFORM</h1>
+  <p>Practice • Learn • Pass Your Exams</p>
+</header>
+
+<div style="text-align:right;padding:15px;">
+  <button
+    onclick="logoutStudent()"
+    style="padding:10px 20px;background:#dc3545;color:white;border:none;border-radius:8px;cursor:pointer;">
+    🚪 Logout
+  </button>
+</div>
+
+<div class="container" id="app">
+
+  <div class="card">
+
+    <h2>🎓 Welcome Student</h2>
+
+    <p>
+      Welcome to <b>ASOO Education Platform</b>.
+      Your account information has been loaded automatically.
+      Please select a course below and click <b>Start Test</b>.
+    </p>
+
+    <div id="institutionProfileCard"></div>
+
+    <br>
+
+    <div style="background:#f8f9fa;padding:15px;border-radius:10px;border:2px solid #28a745;">
+      <p><b>👤 Name:</b> <span id="profileName">Guest</span></p>
+      <p><b>🏫 Institution:</b> <span id="profileInstitution">Not Set</span></p>
+      <p><b>🎓 Department:</b> <span id="profileDepartment">Not Set</span></p>
+      <p><b>📚 Level:</b> <span id="profileLevel">Not Set</span></p>
+      <p><b>👨 Parent/Guardian:</b> <span id="profileParentName">Not Set</span></p>
+      <p><b>📞 Parent Phone:</b> <span id="profileParentPhone">Not Set</span></p>
+      <p><b>📧 Parent Email:</b> <span id="profileParentEmail">Not Set</span></p>
+    </div>
+
+    <br>
+
+    <div id="studentMemosBox" style="background:#fffbeb;padding:15px;border-radius:10px;border:2px solid #f59e0b;margin-bottom:15px;">
+      <h3 style="margin-top:0;color:#b45309;">📢 Official School Memos & Notices</h3>
+      <div id="studentMemosList"><p>Loading notices...</p></div>
+    </div>
+
+    <label><b>📖 Select Course</b></label>
+    <br><br>
+
+    <select id="course"></select>
+
+    <br><br>
+
+    <button
+      onclick="startTest()"
+      style="width:100%;padding:15px;font-size:18px;background:#28a745;color:white;border:none;border-radius:8px;cursor:pointer;">
+      📝 Start Test
+    </button>
+
+    <br><br>
+
+    <button
+      onclick="viewResults()"
+      style="width:100%;padding:15px;font-size:18px;background:#007bff;color:white;border:none;border-radius:8px;cursor:pointer;">
+      📊 View Previous Results
+    </button>
+
+    <button
+      onclick="studentLibrary()"
+      style="width:100%;padding:15px;font-size:18px;background:#6f42c1;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+      📚 Study Library
+    </button>
+
+    <button
+      onclick="studentProfileManager()"
+      style="width:100%;padding:15px;font-size:18px;background:#17a2b8;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+      👤 My Profile
+    </button>
+
+    <button
+      onclick="studentFeePortal()"
+      style="width:100%;padding:15px;font-size:18px;background:#fd7e14;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+      💰 My School Fees & Receipts
+    </button>
+
+<button onclick="studentClearancePortal()" style="width:100%;padding:15px;font-size:18px;background:#20c997;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+  🎓 Student Clearance
+</button>
+
+<button onclick="studentPremiumPortal()" style="width:100%;padding:15px;font-size:18px;background:#e83e8c;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+  ⭐ Premium VIP Access
+</button>
+
+    <br><br>
+
+    <div id="dashboardInfo" style="background:#f8f9fa;padding:15px;border-radius:10px;">
+
+      <div id="studentProfile" style="background:white;border:2px solid #28a745;border-radius:10px;padding:15px;">
+        <h3>📋 Examination Instructions</h3>
+        <ul style="list-style:none;padding-left:0;">
+          <li>✅ Read each question carefully before answering.</li>
+          <li>✅ Only one answer is correct for each question.</li>
+          <li>✅ Your timer starts immediately after the test begins.</li>
+          <li>✅ Submit before the timer expires.</li>
+          <li>✅ Your result will be saved automatically.</li>
+          <li>✅ Good luck in your examination.</li>
+        </ul>
+      </div>
+
+      <br>
+
+      <h3>📊 Platform Information</h3>
+      <div id="availableCourses"></div>
+      <p style="color:green;">✔ System Ready</p>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Keep your full gstatic.com Firebase links here -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script>
+<script src="school-guard.js"></script>
+
+<script src="script.js"></script>
+<script src="offline-cbt.js"></script>
+<script src="library.js"></script>
+<script src="institution-profile.js"></script>
+<script src="student-profile.js"></script>
+<script src="fee-manager.js"></script>
+<script src="clearance-manager.js"></script>
+<script src="premium-manager.js"></script>
+<script>
+  function loadStudentSchoolMemos() {
+    let student = JSON.parse(localStorage.getItem("loggedInStudent")) || {};
+    let schoolName = (student.institution || student.school || "").trim().toLowerCase();
+    let memos = JSON.parse(localStorage.getItem("officeMemos")) || [];
+    let listDiv = document.getElementById("studentMemosList");
+    if (!listDiv) return;
+
+    let schoolMemos = memos.filter(function(m) {
+      return (m.school || "").trim().toLowerCase() === schoolName;
+    });
+
+    if (schoolMemos.length === 0) {
+      listDiv.innerHTML = "<p style='color:#666;margin:0;'>No official memos from your school yet.</p>";
+      return;
+    }
+
+    let html = "";
+    for (let i = schoolMemos.length - 1; i >= 0; i--) {
+      let m = schoolMemos[i];
+      html += '<div style="background:white;border-left:4px solid #003366;padding:10px;margin-bottom:8px;border-radius:6px;">';
+      html += '<b>' + m.title + '</b><br>';
+      html += '<small style="color:#555;">From: ' + m.office + ' • ' + m.date + '</small>';
+      html += '<p style="margin:6px 0 0 0;white-space:pre-line;">' + m.body + '</p>';
+      html += '</div>';
+    }
+    listDiv.innerHTML = html;
+  }
+
+  window.addEventListener("load", loadStudentSchoolMemos);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Staff Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  
+  <div id="app">
+  
+  <div id="officeHeader"></div>
+  
+  <div id="officeMenu"></div>
+  
+  <div id="officeContent"></div>
+  
+</div>
+  
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> 
+<script src="school-guard.js"></script>
+
+  <script src="staff-manager.js"></script>
+  
+  <script src="document-manager.js"></script>
+  
+  <script>
+    let staff = getLoggedInStaff();
+    
+    if (!staff) {
+  
+  alert("⚠ Please login first.");
+  
+  window.location.href = "staff-login.html";
+  
+} else {
+      
+      let html = "";
+      
+      html += '<div class="card">';
+      
+     html += '<h2>👋 Welcome Back</h2>';
+     
+      if (staff.passport && staff.passport !== "") {
+  
+  html += '<img src="' + staff.passport + '" style="width:100px;height:100px;border-radius:50%;border:3px solid #003366;"><br><br>';
+  
+} else {
+  
+  html += '<div style="width:100px;height:100px;border-radius:50%;border:3px dashed #999;display:flex;align-items:center;justify-content:center;margin:auto;">📷</div><br><br>';
+  
+}
+
+html += '<h3>' + staff.fullName + '</h3>';
+
+html += '<p><b>Today:</b> ' + new Date().toLocaleDateString() + '</p>';
+      
+      html += '<div style="background:#003366;color:white;padding:15px;border-radius:10px;margin-bottom:20px;">';
+
+html += '<h3 style="margin:0;">🏫 ' + staff.school + '</h3>';
+
+html += '<p style="margin:8px 0 0 0;"><b>Office:</b> ' + staff.office + '</p>';
+
+html += '<p style="margin:5px 0 0 0;"><b>Staff ID:</b> ' + staff.staffId + '</p>';
+
+html += '</div>';
+      
+      html += '<button onclick="openMyOffice()">🏢 Open My Office</button><br><br>';
+
+html += '<button onclick="staffProfile()">👤 My Profile</button><br><br>';
+
+html += '<button onclick="logoutStaff()">🚪 Logout</button>';
+      
+      html += '</div>';
+      
+      document.getElementById("app").innerHTML = html;
+      
+    }
+  </script>
+  
+</body>
+
+</html>
+

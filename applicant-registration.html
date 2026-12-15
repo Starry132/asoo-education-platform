@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Applicant Registration</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <header>
+    <h1>📝 Applicant Registration</h1>
+    <p>Complete your admission application below.</p>
+  </header>
+
+  <div class="container">
+    <div id="officeContent"></div>
+  </div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> 
+<script src="school-guard.js"></script>
+
+  <script src="script.js"></script>
+  <script src="institution-manager.js"></script>
+  <script src="department-manager.js"></script>
+  <script src="academic-manager.js"></script>
+  <script src="document-manager.js"></script>
+  <script src="applicant-manager.js"></script>
+
+  <script>
+    window.onload = function() {
+      publicApplicantRegistration();
+    };
+  </script>
+</body>
+
+</html>

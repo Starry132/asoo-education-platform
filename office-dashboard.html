@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Office Dashboard | ASOO Education Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div id="officeHeader"></div>
+  <div id="officeMenu"></div>
+  <div id="officeContent"></div>
+  <div id="app"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> <script src="school-guard.js"></script>
+
+  <script src="script.js"></script>
+  <script src="school-manager.js"></script>
+  <script src="institution-manager.js"></script>
+  <script src="department-manager.js"></script>
+  <script src="level-manager.js"></script>
+  <script src="course-manager.js"></script>
+  <script src="question-manager.js"></script>
+  <script src="academic-manager.js"></script>
+  <script src="staff-manager.js"></script>
+  <script src="office-manager.js"></script>
+  <script src="document-manager.js"></script>
+  <script src="applicant-manager.js"></script>
+
+  <script>
+    window.onload = function() {
+      let staff = getLoggedInStaff();
+      if (!staff) {
+        alert("⚠ Please login first.");
+        window.location.href = "staff-login.html";
+        return;
+      }
+      renderExecutiveOffice(staff);
+    };
+
+    function renderExecutiveOffice(staff) {
+      let offices = JSON.parse(localStorage.getItem("officeBank")) || [];
+      let myOffice = offices.find(function(o) {
+        return (o.officeName || "").trim().toLowerCase() === (staff.office || "").trim().toLowerCase() &&
+               (o.schoolName || "").trim().toLowerCase() === (staff.school || "").trim().toLowerCase();
+      }) || { permissions: [] };
+
+      let perms = myOffice.permissions || [];
+
+      let students = (JSON.parse(localStorage.getItem("studentAccounts")) || []).filter(function(s) {
+        return (s.institution || s.school || "").toLowerCase() === (staff.school || "").toLowerCase();
+      });
+
+      let applicants = (JSON.parse(localStorage.getItem("applicantBank")) || []).filter(function(a) {
+        return (a.school || a.institution || "").toLowerCase() === (staff.school || "").toLowerCase() && a.status === "Pending";
+      });
+
+      let results = (JSON.parse(localStorage.getItem("cbtResults")) || []).filter(function(r) {
+        return (r.institution || "").toLowerCase() === (staff.school || "").toLowerCase();
+      });
+
+      let headerHtml = '<div class="card" style="background:#003366;color:white;">';
+      headerHtml += '<h2 style="margin:0;">🏢 ' + staff.office + '</h2>';
+      headerHtml += '<p style="margin:6px 0 0 0;">🏫 ' + staff.school + '</p>';
+      headerHtml += '<p style="margin:4px 0 0 0;">👤 ' + staff.fullName + ' (' + staff.staffId + ')</p>';
+      headerHtml += '</div>';
+      document.getElementById("officeHeader").innerHTML = headerHtml;
+
+      let menuHtml = '<div class="card">';
+      menuHtml += '<h3>📊 School Overview</h3>';
+      menuHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;">';
+      menuHtml += '<div style="background:#f0f4ff;padding:12px;border-radius:8px;text-align:center;"><h2>' + students.length + '</h2><small>Students</small></div>';
+      menuHtml += '<div style="background:#fef3c7;padding:12px;border-radius:8px;text-align:center;"><h2>' + applicants.length + '</h2><small>Pending Applicants</small></div>';
+      menuHtml += '<div style="background:#ecfdf5;padding:12px;border-radius:8px;text-align:center;"><h2>' + results.length + '</h2><small>CBT Results</small></div>';
+      menuHtml += '<div style="background:#f3e8ff;padding:12px;border-radius:8px;text-align:center;"><h2>' + perms.length + '</h2><small>Assigned Modules</small></div>';
+      menuHtml += '</div><hr><br>';
+      if (perms.length > 0) {
+        menuHtml += '<h3>🔐 Assigned Office Modules</h3><br>';
+        perms.forEach(function(mod) {
+          if (mod === "Admission Manager") {
+            menuHtml += '<button onclick="officeApproveApplicants()">📝 Admission Manager (' + applicants.length + ' Pending)</button><br><br>';
+          } else if (mod === "Student Manager") {
+            menuHtml += '<button onclick="officeViewStudents()">👥 Student Manager (' + students.length + ')</button><br><br>';
+          } else if (mod === "Department Manager") {
+            menuHtml += '<button onclick="openOfficeModule(\'departmentManager\')">🏢 Department Manager</button><br><br>';
+          } else if (mod === "Course Manager") {
+            menuHtml += '<button onclick="openOfficeModule(\'courseManager\')">📚 Course Manager</button><br><br>';
+          } else if (mod === "Result Manager") {
+            menuHtml += '<button onclick="officeApproveResults()">📑 Result Manager</button><br><br>';
+          } else if (mod === "Library Manager") {
+            menuHtml += '<button onclick="window.location.href=\'library-bank.html\'">📖 Library Manager</button><br><br>';
+          } else if (mod === "Examination Manager") {
+            menuHtml += '<button onclick="openOfficeModule(\'questionManager\')">📝 Examination / Question Manager</button><br><br>';
+          } else if (mod === "Certificate Manager") {
+            menuHtml += '<button onclick="openCertificateManager()">🎓 Certificate Manager</button><br><br>';
+          } else {
+            menuHtml += '<button onclick="alert(\'📌 ' + mod + ' module active for ' + staff.office + '\')">⚡ ' + mod + '</button><br><br>';
+          }
+        });
+        menuHtml += '<hr><br>';
+      }
+
+      menuHtml += '<h3>⚡ Core Office Actions</h3><br>';
+      if (!perms.includes("Admission Manager")) {
+        menuHtml += '<button onclick="officeApproveApplicants()">📝 Approve Student Applications (' + applicants.length + ')</button><br><br>';
+      }
+      if (!perms.includes("Result Manager")) {
+        menuHtml += '<button onclick="officeApproveResults()">📑 Ratify / View CBT Results</button><br><br>';
+      }
+      menuHtml += '<button onclick="officeMemos()">📨 Official Memos & Circulars</button><br><br>';
+      if (!perms.includes("Student Manager")) {
+        menuHtml += '<button onclick="officeViewStudents()">👥 School Student Directory</button><br><br>';
+      }
+      menuHtml += '<button onclick="window.location.href=\'staff-dashboard.html\'">⬅ Back to Staff Dashboard</button>';
+      menuHtml += '</div>';
+
+      document.getElementById("officeMenu").innerHTML = menuHtml;
+      document.getElementById("officeContent").innerHTML = "";
+      document.getElementById("app").innerHTML = "";
+    }
+    function openOfficeModule(fnName) {
+      try {
+        if (typeof window[fnName] === "function") {
+          document.getElementById("officeContent").innerHTML = "";
+          window[fnName]();
+          document.getElementById("app").scrollIntoView({ behavior: "smooth" });
+        } else {
+          alert("⚠ Function '" + fnName + "' not found.");
+        }
+      } catch (err) {
+        alert("❌ Error opening module: " + err.message);
+      }
+    }
+
+    function openCertificateManager() {
+      let staff = getLoggedInStaff();
+      let students = (JSON.parse(localStorage.getItem("studentAccounts")) || []).filter(function(s) {
+        return (s.institution || s.school || "").toLowerCase() === (staff.school || "").toLowerCase();
+      });
+
+      let html = '<div class="card"><h3>🎓 Certificate Manager</h3>';
+      html += '<p>Issue and print official completion certificates for students in <b>' + staff.school + '</b>.</p><br>';
+
+      if (students.length === 0) {
+        html += '<p>No registered students found for this school yet.</p>';
+      } else {
+        for (let i = 0; i < students.length; i++) {
+          let s = students[i];
+          html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
+          html += '<b>' + s.fullName + '</b> (' + (s.studentId || 'N/A') + ')<br>';
+          html += '<small>' + (s.department || 'General') + ' • ' + (s.level || '100 Level') + '</small><br><br>';
+          html += '<button onclick="generateStudentCertificate(' + i + ')" style="background:green;color:white;">📜 Issue & Print Certificate</button>';
+          html += '</div>';
+        }
+      }
+      html += '<button onclick="renderExecutiveOffice(getLoggedInStaff())">⬅ Close</button></div>';
+      document.getElementById("officeContent").innerHTML = html;
+      document.getElementById("officeContent").scrollIntoView({ behavior: "smooth" });
+    }
+    function generateStudentCertificate(index) {
+      let staff = getLoggedInStaff();
+      let students = (JSON.parse(localStorage.getItem("studentAccounts")) || []).filter(function(s) {
+        return (s.institution || s.school || "").toLowerCase() === (staff.school || "").toLowerCase();
+      });
+      let s = students[index];
+      if (!s) return;
+      
+      let certTitle = prompt("Enter Certificate Title (e.g., National Diploma in Computer Science):", "Certificate of Academic Completion");
+      if (!certTitle) return;
+      
+      let html = '<div class="card" style="border:6px double #003366;padding:25px;text-align:center;">';
+      html += '<h2 style="color:#003366;margin-bottom:5px;">🏛 ' + staff.school.toUpperCase() + '</h2>';
+      html += '<p style="color:#555;margin-top:0;">OFFICIAL ACADEMIC CERTIFICATE</p><hr><br>';
+      html += '<p>This is to certify that</p>';
+      html += '<h1 style="color:#111;margin:10px 0;">' + s.fullName.toUpperCase() + '</h1>';
+      html += '<p>Student ID: <b>' + (s.studentId || 'N/A') + '</b> • Department: <b>' + (s.department || 'General') + '</b></p><br>';
+      html += '<p>has successfully fulfilled all academic requirements for the award of</p>';
+      html += '<h3 style="color:#003366;">' + certTitle + '</h3><br>';
+      html += '<p><b>Date Issued:</b> ' + new Date().toLocaleDateString() + '</p>';
+      html += '<p><b>Authorized By:</b> ' + staff.fullName + ' (' + staff.office + ')</p><br>';
+      html += '<button onclick="window.print()">🖨 Print Certificate</button> ';
+      html += '<button onclick="openCertificateManager()">⬅ Back</button></div>';
+      
+      document.getElementById("officeContent").innerHTML = html;
+    }
+    </script>
+    </body>
+    </html>
+    

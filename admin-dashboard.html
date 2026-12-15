@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard | ASOO Education Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <script>
+    if (localStorage.getItem("adminLoggedIn") !== "true") {
+      window.location.href = "admin.html";
+    }
+  </script>
+
+  <header class="dashboard-header">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <h1>🛡 ASOO EDUCATION PLATFORM</h1>
+        <p>Admin Control Center</p>
+      </div>
+      <button onclick="adminLogout()">🚪 Logout</button>
+    </div>
+
+    <div class="welcome-banner" style="margin-top:20px;">
+      <h2>👋 Welcome, Administrator</h2>
+      <p>
+        Every student you help today is one step closer to success.<br>
+        Build with excellence. Inspire through education.
+      </p>
+    </div>
+  </header>
+
+  <div class="dashboard-layout">
+    <div class="main-content">
+
+      <div class="navigation-row">
+        <button onclick="viewStudents()">👥 Students</button>
+        <button onclick="reviewStudentApplications()">📝 Student Applications</button>
+        <button onclick="staffManager()">👨‍💼 Staff Manager</button>
+        <button onclick="officeManager()">🏢 Office Bank</button>
+        <button onclick="feeManager()">💰 School Fees</button>
+        <button onclick="clearanceManager()">🎓 Clearance</button>
+        <button onclick="premiumManager()">⭐ Premium Plans</button>
+        <button onclick="questionManager()">📝 Question Manager</button>
+        <button onclick="window.location.href='library-bank.html'">📖 Library</button>
+        <button onclick="courseManager()">📚 Course Manager</button>
+        <button onclick="institutionManager()">🏛 Institution Manager</button>
+        <button onclick="institutionProfileManager()">🏫 Institution Profile</button>
+        <button onclick="departmentManager()">🏢 Department Manager</button>
+        <button onclick="documentManager()">📂 Document Bank</button>
+        <button onclick="levelManager()">🎓 Level Manager</button>
+        <button onclick="academicSessionManager()">📅 Academic Manager</button>
+        <button onclick="registerSchool()">🏫 Register School</button>
+        <button onclick="viewSchoolAdministrators()">👤 School Administrators</button>
+        <button onclick="viewAllResults()">📊 Results</button>
+      </div>
+
+      <div class="card">
+        <h2>📊 Administrator Control Panel</h2>
+        <p style="color:#666;">
+          Monitor your platform, manage students, questions, library and results from one place.
+        </p>
+        <hr>
+        <div id="liveStats"></div>
+        <hr>
+        <h3>📢 Recent Activity</h3>
+        <div id="recentActivity" style="margin-top:15px;">
+          <p>No recent activity available.</p>
+        </div>
+      </div>
+
+      <div id="app"></div>
+
+    </div>
+  </div>
+
+  <!-- Keep your full gstatic.com Firebase links here -->
+ <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-sync.js"></script>
+  <script src="school-guard.js"></script>
+
+  <script src="student-auth.js"></script>
+  <script src="script.js?v=2"></script>
+  <script src="admin-manager.js"></script>
+  <script src="fee-manager.js"></script>
+  <script src="clearance-manager.js"></script>
+  <script src="premium-manager.js"></script>
+  <script src="institution-manager.js?v=2"></script>
+  <script src="institution-profile.js?v=2"></script>
+  <script src="department-manager.js?v=1"></script>
+  <script src="level-manager.js?v=1"></script>
+  <script src="course-manager.js?v=1"></script>
+  <script src="question-manager.js?v=2"></script>
+  <script src="academic-manager.js"></script>
+  <script src="school-manager.js"></script>
+  <script src="staff-manager.js"></script>
+  <script src="office-manager.js"></script>
+  <script src="document-manager.js"></script>
+  <script src="applicant-manager.js"></script>
+
+  <script>
+    window.onload = function() {
+      if (localStorage.getItem("adminLoggedIn") !== "true") {
+        window.location.href = "admin.html";
+        return;
+      }
+      loadDashboardStats();
+    };
+  </script>
+</body>
+
+</html>

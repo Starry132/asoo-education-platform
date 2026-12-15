@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  
+  <title>Course Bank</title>
+  
+  <meta charset="UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="library.css">
+  
+</head>
+
+<body>
+
+<script>
+
+if (localStorage.getItem("adminLoggedIn") !== "true") {
+
+    alert("⚠ Please login as Administrator.");
+
+    window.location.href = "admin.html";
+
+}
+
+</script>
+  
+  <div class="container">
+    
+    <header>
+      
+      <h1>📚 Course Bank</h1>
+      
+      <p>Manage all courses in one place.</p>
+      
+    </header>
+    
+    <div id="app"></div>
+    
+  </div>
+  
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> 
+<script src="school-guard.js"></script>
+
+  <script src="course-bank.js"></script>
+  
+  <script>
+  window.onload = function() {
+    courseBank();
+  };
+</script>
+  
+</body>
+
+</html>

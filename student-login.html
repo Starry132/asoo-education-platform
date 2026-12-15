@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Student Login | ASOO Education Platform</title>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<header>
+
+<h1>🎓 ASOO EDUCATION PLATFORM</h1>
+
+<p>Registered Student Login</p>
+
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<h2>👨‍🎓 Student Login</h2>
+
+<label><b>Email Address</b></label>
+
+<br><br>
+
+<input
+type="email"
+id="loginEmail"
+placeholder="Enter your registered email">
+
+<br><br>
+
+<label><b>Password</b></label>
+
+<br><br>
+
+<input
+type="password"
+id="loginPassword"
+placeholder="Enter your password">
+
+<br><br>
+
+<button
+onclick="loginStudent()"
+style="width:100%;">
+
+🔓 Login
+
+</button>
+
+<br><br>
+
+<button
+onclick="window.location.href='login.html'"
+style="width:100%;background:#666;">
+
+⬅ Back to Portal
+
+</button>
+
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> 
+<script src="school-guard.js"></script>
+
+<script src="script.js"></script>
+<script src="student-auth.js"></script>
+
+</body>
+
+</html>

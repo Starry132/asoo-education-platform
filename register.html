@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Student Registration | CBT Study Platform</title>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<link rel="stylesheet" href="style.css">
+
+</head>
+
+<body>
+
+<header>
+
+<h1>🎓 CBT Study Platform</h1>
+
+<p>Create Your Student Account</p>
+
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<h2>📝 Student Registration</h2>
+
+<label><b>👤 Full Name</b></label>
+
+<br><br>
+
+<input
+type="text"
+id="regName"
+placeholder="Enter your full name">
+
+<br><br>
+
+<label><b>📧 Email Address</b></label>
+
+<br><br>
+
+<input
+type="email"
+id="regEmail"
+placeholder="Enter your email">
+
+<br><br>
+
+<label><b>📱 Phone Number</b></label>
+
+<br><br>
+
+<input
+type="text"
+id="regPhone"
+placeholder="Enter your phone number">
+
+<br><br>
+
+<label><b>🏫 Institution</b></label>
+
+<br><br>
+
+<select id="regInstitution" onchange="loadDepartmentDropdown()">
+
+  <option value="">Select Institution</option>
+  
+</select>
+<br><br>
+
+<label><b>🎓 Department</b></label>
+
+<br><br>
+
+<select id="regDepartment">
+
+  <option value="">Select Department</option>
+  
+</select>
+
+<br><br>
+
+<label><b>📚 Level</b></label>
+
+<br><br>
+
+<select id="regLevel">
+
+<option value="">Select Level</option>
+
+<option>100 Level</option>
+<option>200 Level</option>
+<option>300 Level</option>
+<option>400 Level</option>
+<option>500 Level</option>
+<option>ND I</option>
+<option>ND II</option>
+<option>HND I</option>
+<option>HND II</option>
+
+</select>
+
+<br><br>
+
+<label><b>👨 Parent/Guardian Full Name</b></label>
+
+<br><br>
+
+<input
+type="text"
+id="regParentName"
+placeholder="Enter parent or guardian full name">
+
+<br><br>
+
+<label><b>📞 Parent/Guardian Phone Number</b></label>
+
+<br><br>
+
+<input
+type="text"
+id="regParentPhone"
+placeholder="Enter parent or guardian phone number">
+
+<br><br>
+
+<label><b>📧 Parent/Guardian Email</b></label>
+
+<br><br>
+
+<input
+type="email"
+id="regParentEmail"
+placeholder="Enter parent or guardian email">
+
+<br><br>
+
+<label><b>🔒 Password</b></label>
+
+<br><br>
+
+<input
+type="password"
+id="regPassword"
+placeholder="Create password">
+
+<br><br>
+
+<label><b>🔒 Confirm Password</b></label>
+
+<br><br>
+
+<input
+type="password"
+id="regConfirmPassword"
+placeholder="Confirm password">
+
+<br><br>
+
+<button
+onclick="registerStudent()"
+style="width:100%;padding:15px;background:#28a745;color:white;border:none;border-radius:8px;font-size:18px;">
+
+✅ Create Account
+
+</button>
+
+<br><br>
+
+<p style="text-align:center;">
+
+Already have an account?
+
+<a href="login.html">
+
+Login Here
+
+</a>
+
+</p>
+
+</div>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-sync.js"></script> <script src="school-guard.js"></script>
+
+<script src="script.js"></script>
+
+<script>
+
+window.onload = function () {
+
+    loadInstitutionDropdown();
+
+};
+
+</script>
+</body>
+</html>
