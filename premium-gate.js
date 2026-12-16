@@ -1,12 +1,15 @@
 /* =========================================
    ASOO EDUCATION PLATFORM
    SMART PREMIUM FEATURE GATE
+   Free Plan: Max 3 Students per School,
+   1 CBT Exam per Student, Library View-Only
 ========================================= */
 
 const GATE_SETTING_KEY = "asoo_premium_gate_enabled";
+const FREE_SCHOOL_STUDENT_LIMIT = 3;
+const FREE_STUDENT_CBT_LIMIT = 1;
 
 function isPremiumGateEnabled() {
-  // Enabled by default ("true") unless Super Admin turns it off
   return localStorage.getItem(GATE_SETTING_KEY) !== "false";
 }
 
@@ -17,47 +20,82 @@ function togglePremiumGate() {
   if (typeof premiumManager === "function") premiumManager();
 }
 
+function schoolHasRoomForAnotherStudent(schoolName) {
+  if (!isPremiumGateEnabled()) return true;
+  if (!schoolName) return true;
+  if (typeof isSchoolPremium === "function" && isSchoolPremium(schoolName)) {
+    return true;
+  }
+  
+  let target = schoolName.trim().toLowerCase();
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let currentCount = students.filter(function(s) {
+    return (s.institution || s.school || "").trim().toLowerCase() === target;
+  }).length;
+  
+  if (currentCount >= FREE_SCHOOL_STUDENT_LIMIT) {
+    alert(
+      "🔒 FREE PLAN LIMIT REACHED\n\n" +
+      schoolName + " already has " + currentCount + " of " + FREE_SCHOOL_STUDENT_LIMIT + " allowed students on the Free Plan.\n" +
+      "Upgrade this school to Premium to add or approve more students."
+    );
+    return false;
+  }
+  return true;
+}
+
 function checkStudentCanAccessFeature(featureName) {
   if (!isPremiumGateEnabled()) return true;
-
+  
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return true;
-
+  
   if (typeof isStudentPremium === "function" && isStudentPremium(student)) {
     return true;
   }
-
-  // Allow 1 free trial CBT exam before requiring Premium
+  
+  // Library: Free students can see titles in the list, zero access to open any material
+  if (featureName === "Study Library Material") {
+    alert(
+      "🔒 STUDY LIBRARY LOCKED (FREE PLAN)\n\n" +
+      "You can view available titles on the Free Plan, but opening materials requires Premium VIP Access."
+    );
+    if (typeof studentPremiumPortal === "function") {
+      studentPremiumPortal();
+    }
+    return false;
+  }
+  
+  // CBT Exam: 1 exam total on Free Plan, blocked after that
   if (featureName === "CBT Exam") {
     let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
     let studentEmail = (student.email || "").trim().toLowerCase();
     let studentName = (student.fullName || "").trim().toLowerCase();
-
+    
     let takenCount = results.filter(function(r) {
       return (
         (studentEmail && (r.studentEmail || "").trim().toLowerCase() === studentEmail) ||
         (r.student || "").trim().toLowerCase() === studentName
       );
     }).length;
-
-    if (takenCount < 1) {
-      return true; // Allow first free exam!
+    
+    if (takenCount < FREE_STUDENT_CBT_LIMIT) {
+      return true;
     }
   }
-
+  
   alert(
     "⭐ PREMIUM VIP FEATURE\n\n" +
     "You have reached the Free Plan limit for " + featureName + ".\n" +
-    "Upgrade with a Premium PIN or Bank Transfer to unlock unlimited CBT Exams, Full Study Library, and Student Clearance!"
+    "Activate a Premium PIN or upgrade via Bank Transfer to unlock access."
   );
-
+  
   if (typeof studentPremiumPortal === "function") {
     studentPremiumPortal();
   }
   return false;
 }
 
-// Wrap startTest, openStudentMaterial, and studentClearancePortal automatically
 window.addEventListener("load", function() {
   if (typeof startTest === "function") {
     const origStartTest = startTest;
@@ -66,7 +104,7 @@ window.addEventListener("load", function() {
       origStartTest();
     };
   }
-
+  
   if (typeof openStudentMaterial === "function") {
     const origOpenMaterial = openStudentMaterial;
     openStudentMaterial = function(id) {
@@ -74,12 +112,36 @@ window.addEventListener("load", function() {
       origOpenMaterial(id);
     };
   }
-
+  
   if (typeof studentClearancePortal === "function") {
     const origClearance = studentClearancePortal;
     studentClearancePortal = function() {
       if (!checkStudentCanAccessFeature("Student Clearance")) return;
       origClearance();
+    };
+  }
+  
+  if (typeof approveApplicant === "function") {
+    const origApproveApplicant = approveApplicant;
+    approveApplicant = function(index) {
+      let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+      let app = applicants[index];
+      if (app && !schoolHasRoomForAnotherStudent(app.school || app.institution || "")) {
+        return;
+      }
+      origApproveApplicant(index);
+    };
+  }
+  
+  if (typeof registerStudent === "function") {
+    const origRegisterStudent = registerStudent;
+    registerStudent = function() {
+      let instEl = document.getElementById("regInstitution");
+      let chosenSchool = instEl ? instEl.value : "";
+      if (chosenSchool && !schoolHasRoomForAnotherStudent(chosenSchool)) {
+        return;
+      }
+      origRegisterStudent();
     };
   }
 });
