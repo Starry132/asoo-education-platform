@@ -101,46 +101,78 @@
   <script src="document-manager.js"></script>
   <script src="applicant-manager.js"></script>
   
-  <script>
-    function applyDashboardRoleVisibility() {
-      var devMode = typeof isSuperAdmin === "function" && isSuperAdmin();
-      var privateButtons = document.querySelectorAll(".school-private-btn");
-      var devButtons = document.querySelectorAll(".dev-only-btn");
-      
-      if (devMode) {
-        privateButtons.forEach(function(btn) { btn.style.display = "none"; });
-        devButtons.forEach(function(btn) { btn.style.display = ""; });
-        
-        document.getElementById("dashboardRoleSubtitle").textContent = "Developer Control Center";
-        document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, Developer Admin";
-        document.getElementById("dashboardWelcomeNote").textContent =
-          "Approve school registrations and manage platform subscriptions. Private school questions, applicants, results, and fees stay hidden.";
-        document.getElementById("panelHeading").textContent = "🛡 Platform Governance Panel";
-        document.getElementById("panelDescription").textContent =
-          "Use School Administrators to approve pending schools, or Premium Plans to verify subscription payments and generate PINs.";
-        document.getElementById("liveStats").innerHTML =
-          "<p style='color:#555;'><b>Privacy Lock Active:</b> Individual school exam questions, student applications, results, and fee records are hidden from Developer Admin.</p>";
-      } else {
-        devButtons.forEach(function(btn) { btn.style.display = "none"; });
-        privateButtons.forEach(function(btn) { btn.style.display = ""; });
-        
-        var schoolAdmin = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
-        if (schoolAdmin && schoolAdmin.school) {
-          document.getElementById("dashboardRoleSubtitle").textContent = schoolAdmin.school + " • School Admin";
-          document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, " + (schoolAdmin.adminName || "School Admin");
-        }
-        loadDashboardStats();
+<script>
+  function renderDeveloperSchoolCounts() {
+    var schools = JSON.parse(localStorage.getItem("schools")) || [];
+    var students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+    var counts = {};
+    
+    students.forEach(function(st) {
+      var name = (st.institution || st.school || "").trim().toLowerCase();
+      if (name) {
+        counts[name] = (counts[name] || 0) + 1;
       }
+    });
+    
+    var html = "<p style='color:#555;'><b>Privacy Lock Active:</b> Only student totals per school are shown. Names, emails, questions, applications, results, and fees stay hidden.</p>";
+    html += "<p><b>Total Registered Students Across Platform:</b> " + students.length + "</p>";
+    
+    if (schools.length === 0) {
+      html += "<p>No schools registered yet.</p>";
+    } else {
+      html += "<div style='margin-top:12px;'>";
+      schools.forEach(function(sc) {
+        var key = (sc.name || "").trim().toLowerCase();
+        var total = counts[key] || 0;
+        html += "<div style='border:1px solid #ddd;padding:10px 14px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;'>";
+        html += "<span><b>🏫 " + sc.name + "</b> (" + (sc.status || "Pending") + ")</span>";
+        html += "<span><b>" + total + "</b> student" + (total === 1 ? "" : "s") + "</span>";
+        html += "</div>";
+      });
+      html += "</div>";
     }
     
-    window.addEventListener("load", function() {
-      if (localStorage.getItem("adminLoggedIn") !== "true") {
-        window.location.href = "admin.html";
-        return;
+    document.getElementById("liveStats").innerHTML = html;
+  }
+  
+  function applyDashboardRoleVisibility() {
+    var devMode = typeof isSuperAdmin === "function" && isSuperAdmin();
+    var privateButtons = document.querySelectorAll(".school-private-btn");
+    var devButtons = document.querySelectorAll(".dev-only-btn");
+    
+    if (devMode) {
+      privateButtons.forEach(function(btn) { btn.style.display = "none"; });
+      devButtons.forEach(function(btn) { btn.style.display = ""; });
+      
+      document.getElementById("dashboardRoleSubtitle").textContent = "Developer Control Center";
+      document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, Developer Admin";
+      document.getElementById("dashboardWelcomeNote").textContent =
+        "Approve school registrations, track student totals per school, and manage platform subscriptions.";
+      document.getElementById("panelHeading").textContent = "🛡 Platform Governance Panel";
+      document.getElementById("panelDescription").textContent =
+        "Use School Administrators to approve pending schools, or Premium Plans to verify subscription payments and generate PINs.";
+      renderDeveloperSchoolCounts();
+    } else {
+      devButtons.forEach(function(btn) { btn.style.display = "none"; });
+      privateButtons.forEach(function(btn) { btn.style.display = ""; });
+      
+      var schoolAdmin = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+      if (schoolAdmin && schoolAdmin.school) {
+        document.getElementById("dashboardRoleSubtitle").textContent = schoolAdmin.school + " • School Admin";
+        document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, " + (schoolAdmin.adminName || "School Admin");
       }
-      applyDashboardRoleVisibility();
-    });
-  </script>
+      loadDashboardStats();
+    }
+  }
+  
+  window.addEventListener("load", function() {
+    if (localStorage.getItem("adminLoggedIn") !== "true") {
+      window.location.href = "admin.html";
+      return;
+    }
+    applyDashboardRoleVisibility();
+  });
+</script>
 </body>
 
 </html>
