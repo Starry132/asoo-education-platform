@@ -14,53 +14,53 @@
       window.location.href = "admin.html";
     }
   </script>
-
+  
   <header class="dashboard-header">
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <div>
         <h1>🛡 ASOO EDUCATION PLATFORM</h1>
-        <p>Admin Control Center</p>
+        <p id="dashboardRoleSubtitle">Admin Control Center</p>
       </div>
       <button onclick="adminLogout()">🚪 Logout</button>
     </div>
-
+    
     <div class="welcome-banner" style="margin-top:20px;">
-      <h2>👋 Welcome, Administrator</h2>
-      <p>
+      <h2 id="dashboardWelcomeTitle">👋 Welcome, Administrator</h2>
+      <p id="dashboardWelcomeNote">
         Every student you help today is one step closer to success.<br>
         Build with excellence. Inspire through education.
       </p>
     </div>
   </header>
-
+  
   <div class="dashboard-layout">
     <div class="main-content">
-
+      
       <div class="navigation-row">
-        <button onclick="viewStudents()">👥 Students</button>
-        <button onclick="reviewStudentApplications()">📝 Student Applications</button>
-        <button onclick="staffManager()">👨‍💼 Staff Manager</button>
-        <button onclick="officeManager()">🏢 Office Bank</button>
-        <button onclick="feeManager()">💰 School Fees</button>
-        <button onclick="clearanceManager()">🎓 Clearance</button>
-        <button onclick="premiumManager()">⭐ Premium Plans</button>
-        <button onclick="questionManager()">📝 Question Manager</button>
-        <button onclick="window.location.href='library-bank.html'">📖 Library</button>
-        <button onclick="courseManager()">📚 Course Manager</button>
-        <button onclick="institutionManager()">🏛 Institution Manager</button>
-        <button onclick="institutionProfileManager()">🏫 Institution Profile</button>
-        <button onclick="departmentManager()">🏢 Department Manager</button>
-        <button onclick="documentManager()">📂 Document Bank</button>
-        <button onclick="levelManager()">🎓 Level Manager</button>
-        <button onclick="academicSessionManager()">📅 Academic Manager</button>
-        <button onclick="registerSchool()">🏫 Register School</button>
-        <button onclick="viewSchoolAdministrators()">👤 School Administrators</button>
-        <button onclick="viewAllResults()">📊 Results</button>
+        <button class="school-private-btn" onclick="viewStudents()">👥 Students</button>
+        <button class="school-private-btn" onclick="reviewStudentApplications()">📝 Student Applications</button>
+        <button class="school-private-btn" onclick="staffManager()">👨‍💼 Staff Manager</button>
+        <button class="school-private-btn" onclick="officeManager()">🏢 Office Bank</button>
+        <button class="school-private-btn" onclick="feeManager()">💰 School Fees</button>
+        <button class="school-private-btn" onclick="clearanceManager()">🎓 Clearance</button>
+        <button class="dev-only-btn" onclick="premiumManager()">⭐ Premium Plans</button>
+        <button class="school-private-btn" onclick="questionManager()">📝 Question Manager</button>
+        <button class="school-private-btn" onclick="window.location.href='library-bank.html'">📖 Library</button>
+        <button class="school-private-btn" onclick="courseManager()">📚 Course Manager</button>
+        <button class="school-private-btn" onclick="institutionManager()">🏛 Institution Manager</button>
+        <button class="school-private-btn" onclick="institutionProfileManager()">🏫 Institution Profile</button>
+        <button class="school-private-btn" onclick="departmentManager()">🏢 Department Manager</button>
+        <button class="school-private-btn" onclick="documentManager()">📂 Document Bank</button>
+        <button class="school-private-btn" onclick="levelManager()">🎓 Level Manager</button>
+        <button class="school-private-btn" onclick="academicSessionManager()">📅 Academic Manager</button>
+        <button class="dev-only-btn" onclick="registerSchool()">🏫 Register School</button>
+        <button class="dev-only-btn" onclick="viewSchoolAdministrators()">👤 School Administrators</button>
+        <button class="school-private-btn" onclick="viewAllResults()">📊 Results</button>
       </div>
-
+      
       <div class="card">
-        <h2>📊 Administrator Control Panel</h2>
-        <p style="color:#666;">
+        <h2 id="panelHeading">📊 Administrator Control Panel</h2>
+        <p id="panelDescription" style="color:#666;">
           Monitor your platform, manage students, questions, library and results from one place.
         </p>
         <hr>
@@ -71,18 +71,17 @@
           <p>No recent activity available.</p>
         </div>
       </div>
-
+      
       <div id="app"></div>
-
+      
     </div>
   </div>
-
-  <!-- Keep your full gstatic.com Firebase links here -->
- <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
   <script src="firebase-sync.js"></script>
   <script src="school-guard.js"></script>
-
+  
   <script src="student-auth.js"></script>
   <script src="script.js?v=2"></script>
   <script src="admin-manager.js"></script>
@@ -101,15 +100,46 @@
   <script src="office-manager.js"></script>
   <script src="document-manager.js"></script>
   <script src="applicant-manager.js"></script>
-
+  
   <script>
-    window.onload = function() {
+    function applyDashboardRoleVisibility() {
+      var devMode = typeof isSuperAdmin === "function" && isSuperAdmin();
+      var privateButtons = document.querySelectorAll(".school-private-btn");
+      var devButtons = document.querySelectorAll(".dev-only-btn");
+      
+      if (devMode) {
+        privateButtons.forEach(function(btn) { btn.style.display = "none"; });
+        devButtons.forEach(function(btn) { btn.style.display = ""; });
+        
+        document.getElementById("dashboardRoleSubtitle").textContent = "Developer Control Center";
+        document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, Developer Admin";
+        document.getElementById("dashboardWelcomeNote").textContent =
+          "Approve school registrations and manage platform subscriptions. Private school questions, applicants, results, and fees stay hidden.";
+        document.getElementById("panelHeading").textContent = "🛡 Platform Governance Panel";
+        document.getElementById("panelDescription").textContent =
+          "Use School Administrators to approve pending schools, or Premium Plans to verify subscription payments and generate PINs.";
+        document.getElementById("liveStats").innerHTML =
+          "<p style='color:#555;'><b>Privacy Lock Active:</b> Individual school exam questions, student applications, results, and fee records are hidden from Developer Admin.</p>";
+      } else {
+        devButtons.forEach(function(btn) { btn.style.display = "none"; });
+        privateButtons.forEach(function(btn) { btn.style.display = ""; });
+        
+        var schoolAdmin = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+        if (schoolAdmin && schoolAdmin.school) {
+          document.getElementById("dashboardRoleSubtitle").textContent = schoolAdmin.school + " • School Admin";
+          document.getElementById("dashboardWelcomeTitle").textContent = "👋 Welcome, " + (schoolAdmin.adminName || "School Admin");
+        }
+        loadDashboardStats();
+      }
+    }
+    
+    window.addEventListener("load", function() {
       if (localStorage.getItem("adminLoggedIn") !== "true") {
         window.location.href = "admin.html";
         return;
       }
-      loadDashboardStats();
-    };
+      applyDashboardRoleVisibility();
+    });
   </script>
 </body>
 

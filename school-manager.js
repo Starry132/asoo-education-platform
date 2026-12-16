@@ -1,5 +1,5 @@
 /* =========================================
-   SCHOOL MANAGER - PART 1
+   SCHOOL MANAGER - PART 1 (APPROVAL FLOW)
 ========================================= */
 
 const SCHOOL_KEY = "schools";
@@ -25,7 +25,7 @@ function renderSchoolRegistrationForm(isPublic) {
   html += '<div class="card">';
   html += '<h2>🏫 Register School</h2>';
   if (isPublic) {
-    html += '<p style="color:#666;">Create your school account so your students can select your school and you can manage exams, fees, and clearance.</p><br>';
+    html += '<p style="color:#666;">Submit your school application. Once the platform administrator approves your school, you can sign in and approve your own students.</p><br>';
   }
   
   html += '<label><b>School Name</b></label><br><br>';
@@ -49,7 +49,7 @@ function renderSchoolRegistrationForm(isPublic) {
   html += '<label><b>Administrator Password</b></label><br><br>';
   html += '<input type="password" id="adminPassword" placeholder="Create Login Password"><br><br>';
   
-  html += '<button onclick="saveSchool(' + (isPublic ? "true" : "false") + ')">💾 Register School</button> ';
+  html += '<button onclick="saveSchool(' + (isPublic ? "true" : "false") + ')">💾 Submit School Application</button> ';
   
   if (isPublic) {
     html += '<button onclick="publicSchoolLoginForm()">🔐 School Login</button> ';
@@ -62,7 +62,7 @@ function renderSchoolRegistrationForm(isPublic) {
   document.getElementById("app").innerHTML = html;
 }
 /* =========================================
-   SCHOOL MANAGER - PART 2
+   SCHOOL MANAGER - PART 2 (APPROVAL FLOW)
 ========================================= */
 
 function saveSchool(isPublic) {
@@ -75,28 +75,24 @@ function saveSchool(isPublic) {
   var adminPassword = document.getElementById("adminPassword").value.trim();
   
   if (
-    schoolName === "" ||
-    schoolEmail === "" ||
-    schoolPhone === "" ||
-    schoolAddress === "" ||
-    adminName === "" ||
-    adminEmail === "" ||
-    adminPassword === ""
+    !schoolName || !schoolEmail || !schoolPhone ||
+    !schoolAddress || !adminName || !adminEmail || !adminPassword
   ) {
     alert("⚠ Please fill all fields.");
     return;
   }
   
   var schools = getSchools();
-  var dupSchool = schools.find(function(s) {
+  var dup = schools.find(function(s) {
     return (s.name || "").trim().toLowerCase() === schoolName.toLowerCase();
   });
-  if (dupSchool) {
-    alert("⚠ A school with this name is already registered.");
+  if (dup) {
+    alert("⚠ A school with this name already exists.");
     return;
   }
   
   var schoolId = "SCH" + (schools.length + 1).toString().padStart(3, "0");
+  var initialStatus = isPublic ? "Pending" : "Approved";
   
   var newSchool = {
     id: schoolId,
@@ -107,46 +103,12 @@ function saveSchool(isPublic) {
     adminName: adminName,
     adminEmail: adminEmail,
     adminPassword: adminPassword,
-    status: "Active",
+    status: initialStatus,
     createdAt: new Date().toLocaleString()
   };
   
   schools.push(newSchool);
   saveSchools(schools);
-  
-  /* Also add to institutionBank so students & applicants match automatically */
-  var institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
-  var hasInst = institutions.find(function(i) {
-    return (i.name || "").trim().toLowerCase() === schoolName.toLowerCase();
-  });
-  if (!hasInst) {
-    institutions.push({
-      id: Date.now(),
-      schoolId: schoolId,
-      name: schoolName,
-      school: schoolName,
-      institution: schoolName,
-      status: "Active"
-    });
-    localStorage.setItem("institutionBank", JSON.stringify(institutions));
-  }
-  
-  localStorage.setItem("currentSchool", JSON.stringify(newSchool));
-  
-  var profiles = JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  profiles.push({
-    institution: schoolName,
-    school: schoolName,
-    schoolName: schoolName,
-    motto: "",
-    address: schoolAddress,
-    phone: schoolPhone,
-    email: schoolEmail,
-    website: "",
-    badge: "",
-    themeColor: "#003366"
-  });
-  localStorage.setItem("institutionProfiles", JSON.stringify(profiles));
   
   var schoolAdmins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
   schoolAdmins.push({
@@ -155,24 +117,115 @@ function saveSchool(isPublic) {
     fullName: adminName,
     email: adminEmail,
     password: adminPassword,
-    status: "Active",
+    status: initialStatus,
     createdAt: new Date().toLocaleString()
   });
   localStorage.setItem("schoolAdministrators", JSON.stringify(schoolAdmins));
   
-  alert("🏫 School Registered Successfully!\n\nSchool ID: " + schoolId + "\nStudents can now select " + schoolName + " when registering.");
-  
-  if (isPublic) {
-    publicSchoolLoginForm();
-  } else {
+  if (!isPublic) {
+    activateApprovedSchoolRecords(newSchool);
+    alert("🏫 School Registered & Approved!\n\nSchool ID: " + schoolId);
     registerSchool();
+  } else {
+    alert(
+      "✅ School Application Submitted!\n\n" +
+      "School ID: " + schoolId + "\n" +
+      "Status: Pending Developer Admin Approval.\n" +
+      "Once approved, you can sign in and approve your students."
+    );
+    window.location.href = "login.html";
   }
+}
+
+function activateApprovedSchoolRecords(school) {
+  var institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
+  var hasInst = institutions.find(function(i) {
+    return (i.name || "").trim().toLowerCase() === school.name.toLowerCase();
+  });
+  if (!hasInst) {
+    institutions.push({
+      id: Date.now(),
+      schoolId: school.id,
+      name: school.name,
+      school: school.name,
+      institution: school.name,
+      status: "Active"
+    });
+    localStorage.setItem("institutionBank", JSON.stringify(institutions));
+  }
+  
+  var profiles = JSON.parse(localStorage.getItem("institutionProfiles")) || [];
+  var hasProf = profiles.find(function(p) {
+    return (p.institution || "").trim().toLowerCase() === school.name.toLowerCase();
+  });
+  if (!hasProf) {
+    profiles.push({
+      institution: school.name,
+      school: school.name,
+      schoolName: school.name,
+      motto: "",
+      address: school.address,
+      phone: school.phone,
+      email: school.email,
+      website: "",
+      badge: "",
+      themeColor: "#003366"
+    });
+    localStorage.setItem("institutionProfiles", JSON.stringify(profiles));
+  }
+}
+
+function approveSchoolApplication(index) {
+  if (typeof isSuperAdmin === "function" && !isSuperAdmin()) {
+    alert("🔒 Only the Developer Admin can approve school applications.");
+    return;
+  }
+  
+  var schools = getSchools();
+  var school = schools[index];
+  if (!school) return;
+  
+  school.status = "Approved";
+  saveSchools(schools);
+  
+  var admins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
+  admins.forEach(function(a) {
+    if (a.schoolId === school.id) a.status = "Approved";
+  });
+  localStorage.setItem("schoolAdministrators", JSON.stringify(admins));
+  
+  activateApprovedSchoolRecords(school);
+  alert("✅ " + school.name + " is now Approved and active for student sign-ups!");
+  viewSchoolAdministrators();
+}
+
+function rejectSchoolApplication(index) {
+  if (typeof isSuperAdmin === "function" && !isSuperAdmin()) {
+    alert("🔒 Only the Developer Admin can reject school applications.");
+    return;
+  }
+  
+  var schools = getSchools();
+  var school = schools[index];
+  if (!school) return;
+  
+  school.status = "Rejected";
+  saveSchools(schools);
+  
+  var admins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
+  admins.forEach(function(a) {
+    if (a.schoolId === school.id) a.status = "Rejected";
+  });
+  localStorage.setItem("schoolAdministrators", JSON.stringify(admins));
+  
+  alert("❌ " + school.name + " application rejected.");
+  viewSchoolAdministrators();
 }
 
 function publicSchoolLoginForm() {
   var html = '<div class="card">';
   html += '<h2>🔐 School Administrator Login</h2>';
-  html += '<p style="color:#666;">Sign in to manage only your school\'s courses, exams, students, fees, and clearance.</p><br>';
+  html += '<p style="color:#666;">Sign in to approve your students and manage only your school\'s private records.</p><br>';
   html += '<label><b>Administrator Email</b></label><br><br>';
   html += '<input type="email" id="schoolAdminLoginEmail" placeholder="Enter Administrator Email"><br><br>';
   html += '<label><b>Password</b></label><br><br>';
@@ -207,6 +260,16 @@ function loginSchoolAdmin() {
     return;
   }
   
+  if (matched.status === "Pending") {
+    alert("⏳ Your school application (" + matched.name + ") is still awaiting Developer Admin approval.");
+    return;
+  }
+  
+  if (matched.status === "Rejected") {
+    alert("❌ Your school application (" + matched.name + ") was not approved.");
+    return;
+  }
+  
   localStorage.setItem("adminLoggedIn", "true");
   localStorage.setItem("loggedInSchoolAdmin", JSON.stringify({
     schoolId: matched.id,
@@ -221,20 +284,27 @@ function loginSchoolAdmin() {
 }
 
 function viewSchoolAdministrators() {
-  let admins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
-  let html = '<div class="card">';
-  html += '<h2>👤 School Administrators</h2><br>';
+  var schools = getSchools();
+  var html = '<div class="card">';
+  html += '<h2>👤 School Applications & Administrators</h2><br>';
   
-  if (admins.length === 0) {
-    html += "<p>No School Administrator Found.</p>";
+  if (schools.length === 0) {
+    html += "<p>No School Applications Found.</p>";
   } else {
-    for (let i = 0; i < admins.length; i++) {
+    for (var i = 0; i < schools.length; i++) {
+      var s = schools[i];
+      var color = s.status === "Pending" ? "orange" : (s.status === "Rejected" ? "red" : "green");
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      html += "<h3>" + admins[i].schoolName + "</h3>";
-      html += "<p><b>Administrator:</b> " + admins[i].fullName + "</p>";
-      html += "<p><b>Email:</b> " + admins[i].email + "</p>";
-      html += "<p><b>Status:</b> " + admins[i].status + "</p>";
-      html += "<p><b>School ID:</b> " + admins[i].schoolId + "</p>";
+      html += "<h3>" + s.name + "</h3>";
+      html += "<p><b>School ID:</b> " + s.id + "</p>";
+      html += "<p><b>Administrator:</b> " + s.adminName + "</p>";
+      html += "<p><b>Email:</b> " + s.adminEmail + "</p>";
+      html += '<p><b>Status:</b> <span style="color:' + color + ';font-weight:bold;">' + s.status + '</span></p>';
+      
+      if (s.status === "Pending" && typeof isSuperAdmin === "function" && isSuperAdmin()) {
+        html += '<button onclick="approveSchoolApplication(' + i + ')" style="background:green;color:white;">✅ Approve School</button> ';
+        html += '<button onclick="rejectSchoolApplication(' + i + ')" style="background:red;color:white;">❌ Reject</button>';
+      }
       html += "</div>";
     }
   }

@@ -440,41 +440,65 @@ function deleteResult(index) {
 ========================================= */
 
 function reviewStudentApplications() {
-  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    document.getElementById("app").innerHTML =
+      '<div class="card"><h2>🔒 Private School Data</h2>' +
+      '<p>Student applications belong privately to each school. Only the approved School Administrator can view and approve their school\'s students.</p>' +
+      '<button onclick="location.reload()">⬅ Dashboard</button></div>';
+    return;
+  }
+  
+  let allApplicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  let applicants = typeof filterByActiveSchool === "function" ?
+    filterByActiveSchool(allApplicants, "applicantBank") :
+    [];
+  
   let html = '<div class="card">';
-  html += '<h2>📝 Student Applications</h2>';
-
+  html += '<h2>📝 Student Applications (Your School Only)</h2>';
+  
   if (applicants.length === 0) {
-    html += '<p>No student applications submitted yet.</p>';
+    html += '<p>No student applications submitted for your school yet.</p>';
   } else {
     for (let i = 0; i < applicants.length; i++) {
       let app = applicants[i];
+      let realIndex = allApplicants.indexOf(app);
+      
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += '<p><b>Name:</b> ' + app.fullName + '</p>';
       html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
-      html += '<p><b>Institution:</b> ' + (app.school || 'N/A') + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
       html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
-
+      
       if (app.status === "Pending") {
-        html += '<button onclick="approveApplicant(' + i + ')" style="background:green;color:white;">✅ Approve</button> ';
-        html += '<button onclick="rejectApplicant(' + i + ')" style="background:red;color:white;">❌ Reject</button>';
+        html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve</button> ';
+        html += '<button onclick="rejectApplicant(' + realIndex + ')" style="background:red;color:white;">❌ Reject</button>';
       }
       html += '</div>';
     }
   }
-
+  
   html += '<button onclick="location.reload()">⬅ Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
 
 function approveApplicant(index) {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    alert("🔒 Only the student's School Administrator can approve this application.");
+    return;
+  }
+  
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let app = applicants[index];
   if (!app) return;
+  
+  let activeSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if ((app.school || "").trim().toLowerCase() !== activeSchool.toLowerCase()) {
+    alert("🔒 You can only approve applicants for your own school.");
+    return;
+  }
   
   let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
   let generatedPass = "ASOO" + Math.floor(1000 + Math.random() * 9000);
@@ -485,7 +509,6 @@ function approveApplicant(index) {
   app.studentId = studentId;
   app.temporaryPassword = generatedPass;
   
-  // Remove any duplicate rows for the same email so only one password ever works
   students = students.filter(function(s) {
     return (s.email || "").trim().toLowerCase() !== emailLower;
   });
@@ -496,8 +519,8 @@ function approveApplicant(index) {
     fullName: app.fullName,
     email: emailLower,
     phone: app.phone || "",
-    institution: app.school || "ASOO Education Platform",
-    school: app.school || "ASOO Education Platform",
+    institution: app.school,
+    school: app.school,
     department: app.department || "",
     level: "100 Level",
     studentId: studentId,
@@ -510,23 +533,23 @@ function approveApplicant(index) {
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   localStorage.setItem("studentAccounts", JSON.stringify(students));
   
-  alert(
-    "✅ Student Approved!\n\n" +
-    "Student ID: " + studentId + "\n" +
-    "Generated Password: " + generatedPass
-  );
-  
+  alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nGenerated Password: " + generatedPass);
   reviewStudentApplications();
 }
 
 function rejectApplicant(index) {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    alert("🔒 Only the student's School Administrator can reject this application.");
+    return;
+  }
+  
   let reason = prompt("Enter reason for rejection:");
   if (reason === null) return;
-
+  
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   applicants[index].status = "Rejected";
   applicants[index].rejectionReason = reason;
-
+  
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   alert("❌ Application Rejected.");
   reviewStudentApplications();
