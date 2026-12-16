@@ -23,7 +23,7 @@
     
   </header>
   
-  <div class="container">
+  <div class="container" id="app">
     
     <div class="card">
       
@@ -34,41 +34,43 @@
       <br>
       
       <button onclick="window.location.href='student-login.html'" style="width:100%;padding:18px;font-size:18px;">
-      
         👨‍🎓 Registered Student
-        
       </button>
       
       <br><br>
       
       <button onclick="window.location.href='applicant-registration.html'" style="width:100%;padding:18px;font-size:18px;background:#28a745;">
-      
         📝 Applicant Form
-        
+      </button>
+      
+      <br><br>
+      
+      <button onclick="publicSchoolRegistration()" style="width:100%;padding:18px;font-size:18px;background:#00897b;">
+        🏫 Register Your School
+      </button>
+      
+      <br><br>
+      
+      <button onclick="publicSchoolLoginForm()" style="width:100%;padding:18px;font-size:18px;background:#3949ab;">
+        🔐 School Admin Login
       </button>
       
       <br><br>
       
       <button onclick="window.location.href='staff-login.html'" style="width:100%;padding:18px;font-size:18px;background:#0066cc;">
-      
         👨‍💼 Staff Portal
-        
       </button>
       
       <br><br>
       
       <button onclick="window.location.href='admin.html'" style="width:100%;padding:18px;font-size:18px;background:#dc3545;">
-      
         🛡 Administrator
-        
       </button>
       
       <br><br>
       
-      <button onclick="alert('Premium Services Coming Soon...')" style="width:100%;padding:18px;font-size:18px;background:#ff9800;">
-      
+      <button onclick="studentPremiumPortal()" style="width:100%;padding:18px;font-size:18px;background:#ff9800;">
         ⭐ Premium Services
-        
       </button>
       
     </div>
@@ -76,10 +78,12 @@
   </div>
   
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-sync.js"></script> 
-<script src="school-guard.js"></script>
-
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-sync.js"></script>
+  <script src="school-guard.js"></script>
+  <script src="school-manager.js"></script>
+  <script src="premium-manager.js"></script>
+  
 </body>
 
 </html>

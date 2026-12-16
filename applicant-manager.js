@@ -194,12 +194,7 @@ function publicApplicantRegistration() {
   html += '<label><b>Programme</b></label><br><br>';
   html += '<select id="applicantProgramme"></select><br><br>';
 
-  html += '<label><b>🔒 Create Password</b></label><br><br>';
-  html += '<input type="password" id="applicantPassword" placeholder="Create your login password"><br><br>';
-
-  html += '<label><b>🔒 Confirm Password</b></label><br><br>';
-  html += '<input type="password" id="applicantConfirmPassword" placeholder="Re-enter your password"><br><br>';
-
+  
   html += '<h3>📂 Applicant Documents</h3><br>';
   html += (typeof loadApplicantDocuments === "function" ? loadApplicantDocuments() : "");
 
@@ -286,33 +281,21 @@ function submitPublicApplicant() {
   let school = document.getElementById("applicantInstitution").value;
   let department = document.getElementById("applicantDepartment").value;
   let programme = document.getElementById("applicantProgramme").value;
-  let password = document.getElementById("applicantPassword").value.trim();
-  let confirmPassword = document.getElementById("applicantConfirmPassword").value.trim();
-
-  if (!fullName || !email || !school || !department || !password || !confirmPassword) {
-    alert("⚠ Please fill in Full Name, Email, Institution, Department, and Password.");
+  
+  if (!fullName || !email || !school || !department) {
+    alert("⚠ Please fill in Full Name, Email, Institution, and Department.");
     return;
   }
-
-  if (password.length < 4) {
-    alert("⚠ Password must be at least 4 characters long.");
-    return;
-  }
-
-  if (password !== confirmPassword) {
-    alert("⚠ Passwords do not match. Please check and try again.");
-    return;
-  }
-
+  
   let applicantBank = JSON.parse(localStorage.getItem("applicantBank")) || [];
-
+  
   if (applicantBank.find(function(a) { return (a.email || "").toLowerCase() === email; })) {
     alert("⚠ An application with this email already exists.");
     return;
   }
-
+  
   let applicantId = "APP" + Math.floor(100000 + Math.random() * 900000);
-
+  
   applicantBank.push({
     applicantId: applicantId,
     fullName: fullName,
@@ -324,35 +307,17 @@ function submitPublicApplicant() {
     school: school,
     department: department,
     programme: programme,
-    password: password,
     status: "Pending",
     createdAt: new Date().toLocaleDateString()
   });
-
+  
   localStorage.setItem("applicantBank", JSON.stringify(applicantBank));
-
-  let studentAccounts = JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  if (!studentAccounts.find(function(s) { return (s.email || "").toLowerCase() === email; })) {
-    studentAccounts.push({
-      id: Date.now(),
-      applicantId: applicantId,
-      fullName: fullName,
-      email: email,
-      phone: phone,
-      institution: school,
-      department: department,
-      level: programme || "Applicant",
-      password: password,
-      role: "Applicant"
-    });
-    localStorage.setItem("studentAccounts", JSON.stringify(studentAccounts));
-  }
-
+  
   alert(
     "✅ Application Submitted!\n\n" +
     "Your Application ID is: " + applicantId + "\n" +
-    "You can now log in using your Email and Password."
+    "Check your admission status later to receive your Student ID and generated password once approved."
   );
-
-  window.location.href = "student-login.html";
+  
+  window.location.href = "applicant-portal.html";
 }

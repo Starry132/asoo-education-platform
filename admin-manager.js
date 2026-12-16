@@ -474,29 +474,48 @@ function approveApplicant(index) {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let app = applicants[index];
-
+  if (!app) return;
+  
   let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
-  let tempPass = "ASOO" + Math.floor(1000 + Math.random() * 9000);
-
+  let generatedPass = "ASOO" + Math.floor(1000 + Math.random() * 9000);
+  let emailLower = (app.email || "").trim().toLowerCase();
+  
+  delete app.password;
   app.status = "Approved";
   app.studentId = studentId;
-  app.temporaryPassword = tempPass;
-
+  app.temporaryPassword = generatedPass;
+  
+  // Remove any duplicate rows for the same email so only one password ever works
+  students = students.filter(function(s) {
+    return (s.email || "").trim().toLowerCase() !== emailLower;
+  });
+  
   students.push({
+    id: Date.now(),
+    applicantId: app.applicantId,
     fullName: app.fullName,
-    email: app.email,
-    phone: app.phone,
+    email: emailLower,
+    phone: app.phone || "",
     institution: app.school || "ASOO Education Platform",
-    department: app.department,
+    school: app.school || "ASOO Education Platform",
+    department: app.department || "",
     level: "100 Level",
     studentId: studentId,
-    password: tempPass
+    password: generatedPass,
+    mustChangePassword: true,
+    role: "Student",
+    status: "Active"
   });
-
+  
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   localStorage.setItem("studentAccounts", JSON.stringify(students));
-
-  alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nTemp Password: " + tempPass);
+  
+  alert(
+    "✅ Student Approved!\n\n" +
+    "Student ID: " + studentId + "\n" +
+    "Generated Password: " + generatedPass
+  );
+  
   reviewStudentApplications();
 }
 
