@@ -40,13 +40,14 @@ const SYNC_KEYS = [
   "feeBank",
   "schoolBankAccounts",
   "clearanceBank",
-  "premiumBank"
+  "premiumBank",
+  "asoo_premium_gate_enabled"
 ];
 
 (function() {
   if (!asooDb) return;
   const origSetItem = localStorage.setItem.bind(localStorage);
-
+  
   localStorage.setItem = function(key, value) {
     origSetItem(key, value);
     if (SYNC_KEYS.includes(key)) {
@@ -58,7 +59,7 @@ const SYNC_KEYS = [
       });
     }
   };
-
+  
   SYNC_KEYS.forEach(function(key) {
     asooDb.collection("asoo_platform_data").doc(key).onSnapshot(function(doc) {
       if (doc.exists && doc.data().data) {
