@@ -9,6 +9,12 @@
   <link rel="stylesheet" href="library.css">
 </head>
 
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#003366">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ASOO Edu">
+<link rel="apple-touch-icon" href="icon.svg">
+
 <body>
 
 <header>
@@ -177,6 +183,14 @@
   }
 
   window.addEventListener("load", loadStudentSchoolMemos);
+</script>
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function() {
+      navigator.serviceWorker.register("./sw.js").catch(function() {});
+    });
+  }
 </script>
 
 </body>

@@ -1,0 +1,19 @@
+{
+  "name": "ASOO Education Platform",
+  "short_name": "ASOO Edu",
+  "description": "Multi-school CBT, study library, school fees, and clearance portal.",
+  "start_url": "./login.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6f9",
+  "theme_color": "#003366",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
