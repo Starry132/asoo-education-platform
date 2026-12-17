@@ -201,6 +201,56 @@ function calcEasyGrade(pct) {
   return "F";
 }
 
+function parseSectionBulk(objText, gapText, essayText) {
+  var out = [];
+  
+  (objText || "").split("\n").forEach(function(line) {
+    var clean = line.trim();
+    if (!clean) return;
+    var p = clean.split("|").map(function(x) { return x.trim(); });
+    if (p.length >= 6) {
+      out.push({
+        mode: "mcq",
+        question: p[0],
+        optionA: p[1],
+        optionB: p[2],
+        optionC: p[3],
+        optionD: p[4],
+        answer: p[5].toUpperCase().charAt(0)
+      });
+    }
+  });
+  
+  (gapText || "").split("\n").forEach(function(line) {
+    var clean = line.trim();
+    if (!clean) return;
+    var p = clean.split("|").map(function(x) { return x.trim(); });
+    if (p.length >= 2) {
+      out.push({
+        mode: "gap",
+        question: p[0],
+        answer: p[1]
+      });
+    }
+  });
+  
+  (essayText || "").split("\n").forEach(function(line) {
+    var clean = line.trim();
+    if (!clean) return;
+    var p = clean.split("|").map(function(x) { return x.trim(); });
+    if (p.length >= 2) {
+      out.push({
+        mode: "essay",
+        question: p[0],
+        answer: p[1],
+        keywords: p[2] || ""
+      });
+    }
+  });
+  
+  return out;
+}
+
 function scheduledExamManager() {
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
     document.getElementById("app").innerHTML =
@@ -216,20 +266,30 @@ function scheduledExamManager() {
     all;
   
   var html = '<div class="card">';
-  html += '<h2>🕒 Scheduled Batch Exams & Easy CBT</h2>';
-  html += '<p style="color:#666;">Sections stay separate like WAEC/NECO: Section A (Objective), Section B (Fill-in-the-Gap), Section C (Essay).</p><hr>';
+  html += '<h2>🕒 Scheduled Batch Exams & Bulk Section Builder</h2>';
+  html += '<p style="color:#666;">Paste multiple questions at once into each WAEC/NECO section box (leave any unused section blank).</p><hr>';
   
-  html += '<h3>1. Create Locked Real Exam (Multi-Batch)</h3><br>';
+  html += '<h3>1. Create Locked Real Exam (Bulk Paste)</h3><br>';
   html += '<label><b>Course / Subject</b></label><br>';
   html += '<input id="seCourse" placeholder="e.g. BIO 101 - General Biology"><br><br>';
   html += '<label><b>Exam Title</b></label><br>';
   html += '<input id="seTitle" placeholder="e.g. First Semester Final Exam"><br><br>';
   html += '<label><b>Duration per Student (Minutes)</b></label><br>';
   html += '<input type="number" id="seDuration" value="30" min="5" max="180"><br><br>';
-  html += '<label><b>Questions (Grouped Automatically Into Separate Sections)</b></label><br>';
-  html += '<small style="color:#555;">Section A (OBJ): <code>Question | A | B | C | D | B</code><br>Section B (Gap): <code>GAP: Capital of Nigeria is ___ | Abuja</code><br>Section C (Essay): <code>ESSAY: Define photosynthesis | Plants make food using sunlight | plant, food, sunlight</code></small><br><br>';
-  html += '<textarea id="seQuestions" rows="6"></textarea><br><br>';
-  html += '<button onclick="createLockedExam()">🔒 Save Locked Exam</button> ';
+  
+  html += '<label><b>Section A: Objective — Bulk Paste (one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question | OptA | OptB | OptC | OptD | B</code></small><br>';
+  html += '<textarea id="seObjBulk" rows="5" placeholder="2 + 2 = ? | 3 | 4 | 5 | 6 | B&#10;3 x 3 = ? | 6 | 8 | 9 | 12 | C"></textarea><br><br>';
+  
+  html += '<label><b>Section B: Fill-in-the-Gap — Bulk Paste (exact wording, one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question with ___ | Exact Answer</code></small><br>';
+  html += '<textarea id="seGapBulk" rows="5" placeholder="The capital of Nigeria is ___ | Abuja&#10;Water boils at ___ degrees Celsius | 100"></textarea><br><br>';
+  
+  html += '<label><b>Section C: Essay / Theory — Bulk Paste (meaning match, one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question | Model Answer | key1, key2, key3</code></small><br>';
+  html += '<textarea id="seEssayBulk" rows="5" placeholder="Define photosynthesis | Green plants make food using sunlight | plant, food, sunlight"></textarea><br><br>';
+  
+  html += '<button onclick="createLockedExam()">🔒 Save Locked Exam (Bulk)</button> ';
   html += '<button onclick="easyCbtBuilder()">⚡ Easy Practice CBT Builder</button> ';
   html += '<button onclick="location.reload()">⬅ Dashboard</button><hr><br>';
   
@@ -265,10 +325,14 @@ function createLockedExam() {
   var course = document.getElementById("seCourse").value.trim();
   var title = document.getElementById("seTitle").value.trim();
   var duration = Number(document.getElementById("seDuration").value) || 30;
-  var parsed = parseEasyLines(document.getElementById("seQuestions").value);
+  var parsed = parseSectionBulk(
+    document.getElementById("seObjBulk").value,
+    document.getElementById("seGapBulk").value,
+    document.getElementById("seEssayBulk").value
+  );
   
   if (!course || !title || parsed.length === 0) {
-    alert("⚠ Enter course, exam title, and at least 1 valid question line.");
+    alert("⚠ Enter course, exam title, and paste at least 1 valid line into Section A, B, or C.");
     return;
   }
   
@@ -285,7 +349,7 @@ function createLockedExam() {
     submittedBy: []
   });
   saveScheduledExams(all);
-  alert("✅ Locked exam saved! Now add Batch 1, Batch 2, etc. for your computers.");
+  alert("✅ Imported " + parsed.length + " question(s) into locked exam! Now add Batch 1, Batch 2, etc.");
   scheduledExamManager();
 }
 
@@ -346,15 +410,26 @@ function deleteScheduledExam(examIndex) {
 
 function easyCbtBuilder() {
   var html = '<div class="card">';
-  html += '<h2>⚡ Easy Practice CBT Builder</h2>';
-  html += '<p style="color:#666;">Create fast practice tests with instant automatic marking and scoring.</p><br>';
+  html += '<h2>⚡ Easy Practice CBT Builder (Bulk Sections)</h2>';
+  html += '<p style="color:#666;">Paste multiple questions at once into any section below for instant marking and scoring.</p><br>';
   html += '<label><b>Subject / Topic</b></label><br>';
   html += '<input id="ezCourse" placeholder="e.g. English Language"><br><br>';
   html += '<label><b>Practice Title</b></label><br>';
   html += '<input id="ezTitle" placeholder="e.g. Quick Revision Test 1"><br><br>';
-  html += '<label><b>Questions (One per line with | )</b></label><br>';
-  html += '<textarea id="ezQuestions" rows="6" placeholder="Opposite of hot? | cold&#10;Plural of child? | A | childs | children | childes | B"></textarea><br><br>';
-  html += '<button onclick="saveEasyCbtSet()" style="background:#28a745;color:white;">💾 Publish Easy CBT</button> ';
+  
+  html += '<label><b>Section A: Objective — Bulk Paste (one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question | OptA | OptB | OptC | OptD | B</code></small><br>';
+  html += '<textarea id="ezObjBulk" rows="5"></textarea><br><br>';
+  
+  html += '<label><b>Section B: Fill-in-the-Gap — Bulk Paste (exact wording, one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question with ___ | Exact Answer</code></small><br>';
+  html += '<textarea id="ezGapBulk" rows="5"></textarea><br><br>';
+  
+  html += '<label><b>Section C: Essay / Theory — Bulk Paste (meaning match, one per line)</b></label><br>';
+  html += '<small style="color:#555;">Format: <code>Question | Model Answer | key1, key2, key3</code></small><br>';
+  html += '<textarea id="ezEssayBulk" rows="5"></textarea><br><br>';
+  
+  html += '<button onclick="saveEasyCbtSet()" style="background:#28a745;color:white;">💾 Publish Bulk Easy CBT</button> ';
   html += '<button onclick="scheduledExamManager()">⬅ Back</button></div>';
   document.getElementById("app").innerHTML = html;
 }
@@ -363,10 +438,14 @@ function saveEasyCbtSet() {
   var school = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
   var course = document.getElementById("ezCourse").value.trim();
   var title = document.getElementById("ezTitle").value.trim();
-  var parsed = parseEasyLines(document.getElementById("ezQuestions").value);
+  var parsed = parseSectionBulk(
+    document.getElementById("ezObjBulk").value,
+    document.getElementById("ezGapBulk").value,
+    document.getElementById("ezEssayBulk").value
+  );
   
   if (!course || !title || parsed.length === 0) {
-    alert("⚠ Fill subject, title, and at least 1 valid question line.");
+    alert("⚠ Fill subject, title, and paste at least 1 valid line into Section A, B, or C.");
     return;
   }
   
@@ -380,7 +459,7 @@ function saveEasyCbtSet() {
     questions: parsed
   });
   saveEasyCbtSets(sets);
-  alert("✅ Easy Practice CBT published!");
+  alert("✅ Published " + parsed.length + " question(s) to Easy Practice CBT!");
   scheduledExamManager();
 }
 /* =========================================
@@ -668,4 +747,3 @@ function submitEasyRunner() {
     '<button onclick="location.reload()">🏠 Dashboard</button>' +
     '</div>';
 }
-
