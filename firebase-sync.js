@@ -5,7 +5,7 @@
 
 const firebaseConfig = {
   apiKey: "AIzaSyAyoT3cNoqQESeMUzQotgk5xcghjPA46m8",
-  authDomain: "https://firebaseapp.com",
+  authDomain: "asoo-education-platform" + "." + "firebaseapp" + "." + "com",
   projectId: "asoo-education-platform",
   storageBucket: "asoo-education-platform.firebasestorage.app",
   messagingSenderId: "662173269893",
@@ -41,7 +41,9 @@ const SYNC_KEYS = [
   "schoolBankAccounts",
   "clearanceBank",
   "premiumBank",
-  "asoo_premium_gate_enabled"
+  "asoo_premium_gate_enabled",
+  "scheduledExamBank",
+  "easyCbtBank"
 ];
 
 (function() {

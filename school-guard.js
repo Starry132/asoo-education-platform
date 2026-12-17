@@ -13,7 +13,9 @@ const PRIVATE_SCHOOL_KEYS = [
   "schoolBankAccounts",
   "clearanceBank",
   "officeMemos",
-  "documentBank"
+  "documentBank",
+  "scheduledExamBank",
+  "easyCbtBank"
 ];
 
 function getActiveUserSchool() {
@@ -45,7 +47,6 @@ function isSuperAdmin() {
 function filterByActiveSchool(items, storageKey) {
   if (!Array.isArray(items)) return [];
   
-  // Developer Admin cannot view private school records (questions, applications, results, fees)
   if (isSuperAdmin()) {
     if (storageKey && PRIVATE_SCHOOL_KEYS.includes(storageKey)) {
       return [];
@@ -74,7 +75,9 @@ function filterByActiveSchool(items, storageKey) {
     "documentBank",
     "feeBank",
     "schoolBankAccounts",
-    "clearanceBank"
+    "clearanceBank",
+    "scheduledExamBank",
+    "easyCbtBank"
   ];
   
   const origSetItem = localStorage.setItem.bind(localStorage);

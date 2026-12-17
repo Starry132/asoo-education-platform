@@ -77,6 +77,12 @@
       📝 Start Test
     </button>
 
+    <button
+      onclick="studentExamHallPortal()"
+      style="width:100%;padding:15px;font-size:18px;background:#0d6efd;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+      🕒 Scheduled Exams & Easy CBT
+    </button>
+
     <br><br>
 
     <button
@@ -144,8 +150,8 @@
 
 </div>
 
-<script src="https://gstatic.com"></script>
-<script src="https://gstatic.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-sync.js"></script>
 <script src="school-guard.js"></script>
 
@@ -158,6 +164,7 @@
 <script src="clearance-manager.js"></script>
 <script src="premium-manager.js"></script>
 <script src="premium-gate.js"></script>
+<script src="exam-batch-manager.js"></script>
 
 <script>
   function loadStudentSchoolMemos() {
