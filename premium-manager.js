@@ -1,6 +1,6 @@
 /* =========================================
    ASOO EDUCATION PLATFORM
-   PREMIUM & PAYMENT RECEIVING MANAGER - PART 1
+   PREMIUM & PAYMENT RECEIVING MANAGER - PART 1A
 ========================================= */
 
 const PREMIUM_KEY = "premiumBank";
@@ -61,7 +61,7 @@ function isStudentPremium(student) {
   if (!student) return false;
   let schoolName = student.institution || student.school || "";
   if (isSchoolPremium(schoolName)) return true;
-
+  
   let data = getPremiumData();
   let pass = data.studentPasses.find(function(p) {
     return (
@@ -72,9 +72,8 @@ function isStudentPremium(student) {
   });
   return !!pass;
 }
-
 /* =========================================
-   SUPER ADMIN: PREMIUM & PAYMENT SETTINGS
+   PREMIUM & PAYMENT RECEIVING MANAGER - PART 1B
 ========================================= */
 
 function premiumManager() {
@@ -82,32 +81,51 @@ function premiumManager() {
   let op = data.ownerPayment;
   let schools = JSON.parse(localStorage.getItem("schools")) || [];
   let institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
-
+  
   let allSchoolNames = [];
   schools.forEach(function(s) { if (s.name) allSchoolNames.push(s.name); });
   institutions.forEach(function(i) { if (i.name && !allSchoolNames.includes(i.name)) allSchoolNames.push(i.name); });
-
+  
   let schoolOptions = '<option value="">-- Select School --</option>';
   allSchoolNames.forEach(function(name) {
     schoolOptions += '<option value="' + name + '">' + name + '</option>';
   });
-
+  
   let unusedPins = data.accessPins.filter(function(p) { return !p.used; }).length;
   let activePremiumSchools = data.schoolPlans.filter(function(p) { return p.plan === "Premium"; }).length;
   let pendingRequests = data.paymentRequests.filter(function(r) { return r.status === "Pending"; });
-
+  
+  let gateOn = typeof isPremiumGateEnabled === "function" ?
+    isPremiumGateEnabled() :
+    (localStorage.getItem("asoo_premium_gate_enabled") !== "false");
+  
+  let gateBoxBg = gateOn ? "#d4edda" : "#f8d7da";
+  let gateBoxBorder = gateOn ? "#28a745" : "#dc3545";
+  let gateTextColor = gateOn ? "#155724" : "#721c24";
+  let gateStatusLabel = gateOn ?
+    "🔒 ON (Max 3 students/school, 1 CBT, Library view-only)" :
+    "🔓 OFF (All features open for free)";
+  let gateBtnLabel = gateOn ?
+    "🔓 Turn Free Plan Limits OFF" :
+    "🔒 Turn Free Plan Limits ON";
+  let gateBtnColor = gateOn ? "#dc3545" : "#28a745";
+  
   let html = '<div class="card">';
   html += '<h2>⭐ Premium, Subscriptions & Your Receiving Account</h2>';
   html += '<p style="color:#666;">Set your bank account details to receive subscription payments from schools & students.</p><hr>';
-
+  
+  html += '<div style="background:' + gateBoxBg + ';border:2px solid ' + gateBoxBorder + ';color:' + gateTextColor + ';padding:14px;border-radius:10px;margin-bottom:18px;">';
+  html += '<p style="margin:0 0 10px 0;"><b>Free Plan Restrictions:</b> ' + gateStatusLabel + '</p>';
+  html += '<button onclick="togglePremiumGate()" style="background:' + gateBtnColor + ';color:white;">' + gateBtnLabel + '</button>';
+  html += '</div>';
+  
   html += '<div class="stats-grid" style="margin-bottom:20px;">';
   html += '<div class="stat-card"><h2>' + pendingRequests.length + '</h2><p>🔔 Pending Payments</p></div>';
   html += '<div class="stat-card"><h2>' + activePremiumSchools + '</h2><p>🏫 Premium Schools</p></div>';
   html += '<div class="stat-card"><h2>' + data.studentPasses.length + '</h2><p>🎓 Premium Students</p></div>';
   html += '<div class="stat-card"><h2>' + unusedPins + '</h2><p>🔑 Unused PINs</p></div>';
   html += '</div>';
-
-  /* --- PENDING PAYMENT VERIFICATIONS --- */
+  
   if (pendingRequests.length > 0) {
     html += '<div style="background:#fff3cd;border:2px solid #ffc107;padding:15px;border-radius:10px;margin-bottom:20px;">';
     html += '<h3 style="margin-top:0;color:#856404;">🔔 Incoming Subscription Payments to Verify (' + pendingRequests.length + ')</h3>';
@@ -123,48 +141,46 @@ function premiumManager() {
     });
     html += '</div>';
   }
-
-  /* --- YOUR RECEIVING BANK DETAILS --- */
+  
   html += '<h3>💳 1. Your Receiving Account Details (Platform Owner)</h3>';
   html += '<p style="color:#666;">Schools and students will see these details when paying you for Premium.</p><br>';
-
+  
   html += '<label><b>Your Bank Name</b></label><br>';
   html += '<input type="text" id="ownerBankName" value="' + (op.bankName || "") + '" placeholder="e.g. GTBank, Access Bank, OPay, Moniepoint"><br><br>';
-
+  
   html += '<label><b>Your Account Number</b></label><br>';
   html += '<input type="text" id="ownerAccountNumber" value="' + (op.accountNumber || "") + '" placeholder="e.g. 0123456789"><br><br>';
-
+  
   html += '<label><b>Your Account Name</b></label><br>';
   html += '<input type="text" id="ownerAccountName" value="' + (op.accountName || "") + '" placeholder="e.g. ASOO Education Technologies"><br><br>';
-
+  
   html += '<label><b>School Subscription Price Display</b></label><br>';
   html += '<input type="text" id="ownerSchoolPrice" value="' + (op.schoolPrice || "NGN 15,000 / Term") + '" placeholder="e.g. NGN 15,000 / Term or $20 / Term"><br><br>';
-
+  
   html += '<label><b>Student VIP Pass Price Display</b></label><br>';
   html += '<input type="text" id="ownerStudentPrice" value="' + (op.studentPrice || "NGN 2,000 / Term") + '" placeholder="e.g. NGN 2,000 / Term or $3 / Term"><br><br>';
-
+  
   html += '<label><b>Online Payment Link (Optional — Paystack / Flutterwave / Stripe URL)</b></label><br>';
   html += '<input type="text" id="ownerPaystackLink" value="' + (op.paystackLink || "") + '" placeholder="https://paystack.com..."><br><br>';
-
+  
   html += '<button onclick="saveOwnerPaymentSettings()" style="background:#003366;color:white;">💾 Save My Receiving Account</button>';
   html += '<hr><br>';
-
-  /* --- UPGRADE A SCHOOL MANUALLY --- */
+  
   html += '<h3>🏫 2. Upgrade School Subscription Plan</h3><br>';
   html += '<label><b>Select School</b></label><br>';
   html += '<select id="premSchoolSelect">' + schoolOptions + '</select><br><br>';
-
+  
   html += '<label><b>Subscription Plan</b></label><br>';
   html += '<select id="premPlanType">';
   html += '<option value="Premium">⭐ Premium Pro (Unlimited Students & Exams)</option>';
   html += '<option value="Free">🆓 Free Basic Plan</option>';
   html += '</select><br><br>';
-
+  
   html += '<label><b>Expiry Date (Optional)</b></label><br>';
   html += '<input type="date" id="premSchoolExpiry"><br><br>';
-
+  
   html += '<button onclick="saveSchoolSubscription()" style="background:#28a745;color:white;">💾 Update School Plan</button><br><br>';
-
+  
   if (data.schoolPlans.length > 0) {
     data.schoolPlans.forEach(function(sp, idx) {
       html += '<div style="border:1px solid #ddd;padding:10px;border-radius:8px;margin-bottom:8px;">';
@@ -174,17 +190,16 @@ function premiumManager() {
       html += '</div>';
     });
   }
-
+  
   html += '<hr><br>';
-
-  /* --- GENERATE STUDENT PREMIUM PINS --- */
+  
   html += '<h3>🔑 3. Generate Student Premium Access PINs</h3><br>';
   html += '<label><b>How many PINs to generate?</b></label><br>';
   html += '<input type="number" id="pinCountInput" value="5" min="1" max="50"><br><br>';
   html += '<label><b>Label / Batch Note</b></label><br>';
   html += '<input type="text" id="pinBatchNote" placeholder="e.g. 2026 First Term Batch"><br><br>';
   html += '<button onclick="generatePremiumPins()" style="background:#6f42c1;color:white;">✨ Generate PINs</button><br><br>';
-
+  
   if (data.accessPins.length > 0) {
     html += '<div style="max-height:220px;overflow-y:auto;border:1px solid #ddd;padding:10px;border-radius:8px;">';
     for (let i = data.accessPins.length - 1; i >= 0; i--) {
@@ -200,7 +215,7 @@ function premiumManager() {
     }
     html += '</div>';
   }
-
+  
   html += '<br><button onclick="location.reload()">⬅ Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
