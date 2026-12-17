@@ -1,6 +1,6 @@
 /* =========================================
    ASOO EDUCATION PLATFORM
-   SCHEDULED BATCH EXAMS & EASY CBT - PART 1
+   WAEC/NECO SEPARATE SECTIONS - PART 1A
 ========================================= */
 
 const EXAM_BATCH_KEY = "scheduledExamBank";
@@ -35,19 +35,106 @@ function makeBatchPin() {
   return out;
 }
 
-/* Parse lines:
-   MCQ:  Question | A | B | C | D | CorrectLetter
-   Easy: Question | ExpectedAnswer (or comma-separated accepted answers)
-*/
+const STOP_WORDS = {
+  a: 1, an: 1, the: 1, is: 1, are: 1, was: 1, were: 1, be: 1, been: 1,
+  of: 1, to: 1, in: 1, on: 1, at: 1, for: 1, by: 1, with: 1, from: 1,
+  as: 1, it: 1, its: 1, that: 1, this: 1, these: 1, those: 1, and: 1, or: 1,
+  which: 1, where: 1, when: 1, into: 1, through: 1, using: 1, used: 1
+};
+
+const SYNONYM_GROUPS = [
+  ["big", "large", "huge", "enormous", "giant", "vast"],
+  ["small", "tiny", "little", "minor", "minute"],
+  ["buy", "purchase", "acquire", "obtain"],
+  ["sell", "trade", "vend", "market"],
+  ["start", "begin", "commence", "initiate"],
+  ["end", "finish", "stop", "conclude", "complete"],
+  ["fast", "quick", "rapid", "swift", "speedy"],
+  ["slow", "gradual", "sluggish"],
+  ["help", "assist", "aid", "support"],
+  ["make", "create", "produce", "form", "generate", "build", "manufacture"],
+  ["increase", "rise", "grow", "expand", "boost"],
+  ["decrease", "reduce", "drop", "lower", "decline", "fall"],
+  ["sun", "sunlight", "light", "solar"],
+  ["food", "sugar", "glucose", "nutrient", "energy"],
+  ["plant", "green", "leaf", "leaves", "chlorophyll"],
+  ["money", "cash", "fund", "capital", "currency"],
+  ["rule", "law", "regulation", "policy"],
+  ["change", "convert", "transform", "turn", "alter"]
+];
+
+function stemWord(w) {
+  var s = (w || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (s.length > 5 && s.slice(-3) === "ing") return s.slice(0, -3);
+  if (s.length > 4 && s.slice(-2) === "ed") return s.slice(0, -2);
+  if (s.length > 4 && s.slice(-2) === "es") return s.slice(0, -2);
+  if (s.length > 3 && s.slice(-1) === "s") return s.slice(0, -1);
+  return s;
+}
+
+function keyTokens(text) {
+  var raw = (text || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/);
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var w = raw[i];
+    if (!w || STOP_WORDS[w] || w.length < 2) continue;
+    var st = stemWord(w);
+    if (out.indexOf(st) === -1) out.push(st);
+  }
+  return out;
+}
+
+function wordsMatchMeaning(target, given) {
+  if (target === given) return true;
+  if (target.length >= 4 && given.length >= 4 && Math.abs(target.length - given.length) <= 1) {
+    var diff = 0, a = 0, b = 0;
+    while (a < target.length && b < given.length) {
+      if (target[a] === given[b]) { a++; b++; }
+      else {
+        diff++;
+        if (diff > 1) break;
+        if (target.length > given.length) a++;
+        else if (given.length > target.length) b++;
+        else { a++; b++; }
+      }
+    }
+    if (diff <= 1) return true;
+  }
+  for (var i = 0; i < SYNONYM_GROUPS.length; i++) {
+    var grp = SYNONYM_GROUPS[i].map(stemWord);
+    if (grp.indexOf(target) !== -1 && grp.indexOf(given) !== -1) return true;
+  }
+  return false;
+}
+/* =========================================
+   WAEC/NECO SEPARATE SECTIONS - PART 1B
+========================================= */
+
 function parseEasyLines(rawText) {
   var lines = (rawText || "").split("\n");
-  var items = [];
+  var obj = [];
+  var gap = [];
+  var essay = [];
+  
   for (var i = 0; i < lines.length; i++) {
     var line = lines[i].trim();
     if (!line) continue;
     var parts = line.split("|").map(function(p) { return p.trim(); });
-    if (parts.length >= 6) {
-      items.push({
+    if (/^essay\s*:/i.test(parts[0]) && parts.length >= 2) {
+      essay.push({
+        mode: "essay",
+        question: parts[0].replace(/^essay\s*:\s*/i, ""),
+        answer: parts[1],
+        keywords: parts[2] || ""
+      });
+    } else if (/^gap\s*:/i.test(parts[0]) && parts.length >= 2) {
+      gap.push({
+        mode: "gap",
+        question: parts[0].replace(/^gap\s*:\s*/i, ""),
+        answer: parts[1]
+      });
+    } else if (parts.length >= 6) {
+      obj.push({
         mode: "mcq",
         question: parts[0],
         optionA: parts[1],
@@ -57,29 +144,52 @@ function parseEasyLines(rawText) {
         answer: parts[5].toUpperCase().charAt(0)
       });
     } else if (parts.length >= 2) {
-      items.push({
-        mode: "short",
+      gap.push({
+        mode: "gap",
         question: parts[0],
         answer: parts[1]
       });
     }
   }
-  return items;
+  // Always keep Objective first, Fill-in-the-Gap second, Essay third (never mixed)
+  return obj.concat(gap, essay);
 }
 
 function gradeEasyItem(item, response) {
   var given = (response || "").trim();
-  if (!given) return false;
+  if (!given) return { earned: 0, label: "Wrong (0)" };
+  
   if (item.mode === "mcq") {
-    return given.toUpperCase() === (item.answer || "").trim().toUpperCase();
+    var okMcq = given.toUpperCase() === (item.answer || "").trim().toUpperCase();
+    return { earned: okMcq ? 1 : 0, label: okMcq ? "Correct (1)" : "Wrong (0)" };
   }
-  var accepted = (item.answer || "").split(",").map(function(a) {
-    return a.trim().toLowerCase();
-  }).filter(Boolean);
-  var low = given.toLowerCase();
-  return accepted.some(function(ans) {
-    return low === ans || (ans.length >= 4 && low.indexOf(ans) !== -1);
-  });
+  
+  if (item.mode === "gap") {
+    var cleanGiven = given.toLowerCase().replace(/\s+/g, " ");
+    var exactList = (item.answer || "").split(",").map(function(a) {
+      return a.trim().toLowerCase().replace(/\s+/g, " ");
+    }).filter(Boolean);
+    var okGap = exactList.indexOf(cleanGiven) !== -1;
+    return { earned: okGap ? 1 : 0, label: okGap ? "Exact Match (1)" : "Wrong Exact Wording (0)" };
+  }
+  
+  var targetConcepts = item.keywords ?
+    item.keywords.split(",").map(function(k) { return keyTokens(k)[0]; }).filter(Boolean) :
+    keyTokens(item.answer);
+  var studentTokens = keyTokens(given);
+  if (targetConcepts.length === 0) {
+    var exact = ebSame(given, item.answer);
+    return { earned: exact ? 1 : 0, label: exact ? "Correct (1)" : "Wrong (0)" };
+  }
+  var matched = 0;
+  for (var i = 0; i < targetConcepts.length; i++) {
+    var hit = studentTokens.some(function(st) { return wordsMatchMeaning(targetConcepts[i], st); });
+    if (hit) matched++;
+  }
+  var ratio = matched / targetConcepts.length;
+  if (ratio >= 0.75) return { earned: 1, label: "Meaning Matched (1)" };
+  if (ratio >= 0.35) return { earned: 0.5, label: "Close Meaning (-0.5 deducted -> 0.5)" };
+  return { earned: 0, label: "Wrong Meaning (0)" };
 }
 
 function calcEasyGrade(pct) {
@@ -90,10 +200,6 @@ function calcEasyGrade(pct) {
   if (pct >= 40) return "E";
   return "F";
 }
-
-/* =========================================
-   SCHOOL ADMIN: SCHEDULE BATCHED EXAMS
-========================================= */
 
 function scheduledExamManager() {
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
@@ -111,18 +217,18 @@ function scheduledExamManager() {
   
   var html = '<div class="card">';
   html += '<h2>🕒 Scheduled Batch Exams & Easy CBT</h2>';
-  html += '<p style="color:#666;">Lock real exam papers until each batch\'s exact time and seat limit, or build instant-scoring Easy CBT sets.</p><hr>';
+  html += '<p style="color:#666;">Sections stay separate like WAEC/NECO: Section A (Objective), Section B (Fill-in-the-Gap), Section C (Essay).</p><hr>';
   
   html += '<h3>1. Create Locked Real Exam (Multi-Batch)</h3><br>';
   html += '<label><b>Course / Subject</b></label><br>';
-  html += '<input id="seCourse" placeholder="e.g. MTH 101 - General Mathematics"><br><br>';
+  html += '<input id="seCourse" placeholder="e.g. BIO 101 - General Biology"><br><br>';
   html += '<label><b>Exam Title</b></label><br>';
-  html += '<input id="seTitle" placeholder="e.g. First Semester Final CBT"><br><br>';
+  html += '<input id="seTitle" placeholder="e.g. First Semester Final Exam"><br><br>';
   html += '<label><b>Duration per Student (Minutes)</b></label><br>';
   html += '<input type="number" id="seDuration" value="30" min="5" max="180"><br><br>';
-  html += '<label><b>Questions (One per line)</b></label><br>';
-  html += '<small style="color:#555;">MCQ: <code>Question | OptA | OptB | OptC | OptD | A</code><br>Short Answer: <code>Capital of Nigeria? | Abuja</code></small><br><br>';
-  html += '<textarea id="seQuestions" rows="6" placeholder="2 + 2 = ? | 3 | 4 | 5 | 6 | B&#10;Capital of Nigeria? | Abuja"></textarea><br><br>';
+  html += '<label><b>Questions (Grouped Automatically Into Separate Sections)</b></label><br>';
+  html += '<small style="color:#555;">Section A (OBJ): <code>Question | A | B | C | D | B</code><br>Section B (Gap): <code>GAP: Capital of Nigeria is ___ | Abuja</code><br>Section C (Essay): <code>ESSAY: Define photosynthesis | Plants make food using sunlight | plant, food, sunlight</code></small><br><br>';
+  html += '<textarea id="seQuestions" rows="6"></textarea><br><br>';
   html += '<button onclick="createLockedExam()">🔒 Save Locked Exam</button> ';
   html += '<button onclick="easyCbtBuilder()">⚡ Easy Practice CBT Builder</button> ';
   html += '<button onclick="location.reload()">⬅ Dashboard</button><hr><br>';
@@ -406,34 +512,62 @@ function launchEasyPractice(setId) {
   });
 }
 /* =========================================
-   SCHEDULED BATCH EXAMS & EASY CBT - PART 2C
+   WAEC/NECO SEPARATE SECTIONS - PART 2C
 ========================================= */
 
 function startEasyRunner(cfg) {
+  var ordered = [];
+  cfg.questions.forEach(function(q) { if (q.mode === "mcq") ordered.push(q); });
+  cfg.questions.forEach(function(q) { if (q.mode === "gap") ordered.push(q); });
+  cfg.questions.forEach(function(q) { if (q.mode === "essay") ordered.push(q); });
+  cfg.questions = ordered;
+  
   activeEasySession = cfg;
   clearInterval(activeEasyTimer);
+  
+  var sections = [
+    { mode: "mcq", heading: "SECTION A: OBJECTIVE (MULTIPLE CHOICE)", note: "Choose one option (A–D) for each question." },
+    { mode: "gap", heading: "SECTION B: FILL-IN-THE-GAP", note: "Write the exact word or phrase required." },
+    { mode: "essay", heading: "SECTION C: ESSAY / THEORY", note: "Explain in your own words; graded by meaning." }
+  ];
   
   var html = '<div class="card">';
   html += '<h2>' + (cfg.isRealExam ? "🔒 " : "⚡ ") + cfg.course + ' — ' + cfg.title + '</h2>';
   html += '<div id="easyCbtClock" style="font-weight:bold;color:#dc3545;margin-bottom:14px;">Timer starting...</div>';
   
-  cfg.questions.forEach(function(q, i) {
-    html += '<div style="border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px;">';
-    html += '<p><b>' + (i + 1) + '. ' + q.question + '</b></p>';
-    if (q.mode === "mcq") {
-      ["A", "B", "C", "D"].forEach(function(letter) {
-        html += '<label style="display:block;margin:6px 0;">';
-        html += '<input type="radio" name="ezAns_' + i + '" value="' + letter + '"> ';
-        html += letter + '. ' + q["option" + letter];
-        html += '</label>';
-      });
-    } else {
-      html += '<input type="text" id="ezText_' + i + '" placeholder="Type your short answer..." style="width:100%;padding:10px;">';
-    }
-    html += '</div>';
+  sections.forEach(function(sec) {
+    var secItems = [];
+    cfg.questions.forEach(function(q, idx) {
+      if (q.mode === sec.mode) secItems.push({ q: q, idx: idx });
+    });
+    if (secItems.length === 0) return;
+    
+    html += '<div style="background:#eef4fb;border-left:4px solid #003366;padding:10px 12px;margin:18px 0 12px 0;border-radius:6px;">';
+    html += '<h3 style="margin:0;color:#003366;">' + sec.heading + '</h3>';
+    html += '<small style="color:#444;">' + sec.note + '</small></div>';
+    
+    secItems.forEach(function(entry, num) {
+      var q = entry.q;
+      var i = entry.idx;
+      html += '<div style="border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px;">';
+      html += '<p><b>' + (num + 1) + '. ' + q.question + '</b></p>';
+      if (sec.mode === "mcq") {
+        ["A", "B", "C", "D"].forEach(function(letter) {
+          html += '<label style="display:block;margin:6px 0;">';
+          html += '<input type="radio" name="ezAns_' + i + '" value="' + letter + '"> ';
+          html += letter + '. ' + q["option" + letter];
+          html += '</label>';
+        });
+      } else if (sec.mode === "essay") {
+        html += '<textarea id="ezText_' + i + '" rows="3" placeholder="Write your answer in your own English..." style="width:100%;padding:10px;"></textarea>';
+      } else {
+        html += '<input type="text" id="ezText_' + i + '" placeholder="Type exact wording..." style="width:100%;padding:10px;">';
+      }
+      html += '</div>';
+    });
   });
   
-  html += '<button onclick="submitEasyRunner()" style="background:#28a745;color:white;padding:14px 20px;font-size:16px;">✅ Submit & Score Immediately</button>';
+  html += '<button onclick="submitEasyRunner()" style="background:#28a745;color:white;padding:14px 20px;font-size:16px;">✅ Submit All Sections & Score</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
   
@@ -456,8 +590,12 @@ function submitEasyRunner() {
   var cfg = activeEasySession;
   activeEasySession = null;
   
-  var score = 0;
-  var breakdown = "";
+  var meta = [
+    { mode: "mcq", title: "Section A: Objective", earned: 0, total: 0, html: "" },
+    { mode: "gap", title: "Section B: Fill-in-the-Gap", earned: 0, total: 0, html: "" },
+    { mode: "essay", title: "Section C: Essay / Theory", earned: 0, total: 0, html: "" }
+  ];
+  
   cfg.questions.forEach(function(q, i) {
     var given = "";
     if (q.mode === "mcq") {
@@ -467,15 +605,27 @@ function submitEasyRunner() {
       var box = document.getElementById("ezText_" + i);
       given = box ? box.value : "";
     }
-    var ok = gradeEasyItem(q, given);
-    if (ok) score++;
-    breakdown += '<div style="padding:8px;border-bottom:1px solid #eee;">';
-    breakdown += (ok ? "✅" : "❌") + ' <b>Q' + (i + 1) + ':</b> Your answer: ' + (given || "Blank") + ' • Correct: ' + q.answer;
-    breakdown += '</div>';
+    var res = gradeEasyItem(q, given);
+    var bucket = meta.find(function(m) { return m.mode === q.mode; }) || meta[1];
+    bucket.total += 1;
+    bucket.earned += res.earned;
+    var icon = res.earned === 1 ? "✅" : (res.earned > 0 ? "🟡" : "❌");
+    bucket.html += '<div style="padding:8px;border-bottom:1px solid #eee;">';
+    bucket.html += icon + ' <b>Q' + bucket.total + ' (' + res.label + '):</b> Your answer: ' + (given || "Blank") + ' • Model: ' + q.answer;
+    bucket.html += '</div>';
   });
   
-  var total = cfg.questions.length;
-  var pct = Math.round((score / total) * 100);
+  var score = 0;
+  var total = 0;
+  var breakdown = "";
+  meta.forEach(function(m) {
+    if (m.total === 0) return;
+    score += m.earned;
+    total += m.total;
+    breakdown += '<h4 style="color:#003366;margin:14px 0 6px 0;">' + m.title + ' — ' + m.earned + ' / ' + m.total + '</h4>' + m.html;
+  });
+  
+  var pct = total > 0 ? Math.round((score / total) * 100) : 0;
   var grade = calcEasyGrade(pct);
   
   var student = JSON.parse(localStorage.getItem("loggedInStudent") || "{}");
@@ -510,11 +660,12 @@ function submitEasyRunner() {
   
   document.getElementById("app").innerHTML =
     '<div class="card">' +
-    '<h2>📊 Instant CBT Result</h2>' +
+    '<h2>📊 Exam Paper Result (By Section)</h2>' +
     '<p><b>Course:</b> ' + cfg.course + ' — ' + cfg.title + '</p>' +
-    '<h3>Score: ' + score + ' / ' + total + ' (' + pct + '% • Grade ' + grade + ')</h3><hr>' +
+    '<h3>Total Score: ' + score + ' / ' + total + ' (' + pct + '% • Grade ' + grade + ')</h3><hr>' +
     breakdown +
     '<br><button onclick="studentExamHallPortal()">⬅ Back to Exam Hall</button> ' +
     '<button onclick="location.reload()">🏠 Dashboard</button>' +
     '</div>';
 }
+
