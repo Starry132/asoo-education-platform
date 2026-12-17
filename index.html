@@ -231,13 +231,84 @@
     }
   }
 
-  window.addEventListener("load", function() {
-    loadStudentSchoolMemos();
-    updateStudentPremiumBadges();
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(function() {});
+function enforceStudentFirstPasswordChange() {
+  let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!active || !active.mustChangePassword) return false;
+  
+  let appBox = document.getElementById("app");
+  if (!appBox) return false;
+  
+  let html = '<div class="card">';
+  html += '<h2>🔒 Change Your Generated Password</h2>';
+  html += '<p>Welcome, <b>' + (active.fullName || "Student") + '</b>. Replace your temporary password with your own private password before opening your portal.</p><br>';
+  html += '<label><b>New Password</b></label><br><br>';
+  html += '<input type="password" id="newStudentPass" placeholder="At least 6 characters"><br><br>';
+  html += '<label><b>Confirm New Password</b></label><br><br>';
+  html += '<input type="password" id="confirmStudentPass" placeholder="Re-enter new password"><br><br>';
+  html += '<button onclick="saveChangedStudentPassword()" style="background:#28a745;color:white;padding:14px 20px;">💾 Save Password & Continue</button>';
+  html += '</div>';
+  
+  appBox.innerHTML = html;
+  return true;
+}
+
+function saveChangedStudentPassword() {
+  let p1 = document.getElementById("newStudentPass").value.trim();
+  let p2 = document.getElementById("confirmStudentPass").value.trim();
+  
+  if (p1.length < 6) {
+    alert("⚠ Password must be at least 6 characters.");
+    return;
+  }
+  if (p1 !== p2) {
+    alert("⚠ Passwords do not match.");
+    return;
+  }
+  
+  let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!active) return;
+  
+  let emailLow = (active.email || "").trim().toLowerCase();
+  let stuId = (active.studentId || "").trim().toUpperCase();
+  
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  students.forEach(function(s) {
+    let sameEmail = emailLow && (s.email || "").trim().toLowerCase() === emailLow;
+    let sameId = stuId && (s.studentId || "").trim().toUpperCase() === stuId;
+    if (sameEmail || sameId) {
+      s.password = p1;
+      s.mustChangePassword = false;
     }
   });
+  localStorage.setItem("studentAccounts", JSON.stringify(students));
+  
+  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  applicants.forEach(function(a) {
+    let sameEmail = emailLow && (a.email || "").trim().toLowerCase() === emailLow;
+    let sameId = stuId && (a.studentId || "").trim().toUpperCase() === stuId;
+    if (sameEmail || sameId) {
+      a.temporaryPassword = "";
+      a.mustChangePassword = false;
+    }
+  });
+  localStorage.setItem("applicantBank", JSON.stringify(applicants));
+  
+  active.password = p1;
+  active.mustChangePassword = false;
+  localStorage.setItem("loggedInStudent", JSON.stringify(active));
+  
+  alert("✅ Password updated! Opening your Student Portal.");
+  location.reload();
+}
+
+  window.addEventListener("load", function() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(function() {});
+  }
+  if (enforceStudentFirstPasswordChange()) return;
+  loadStudentSchoolMemos();
+  updateStudentPremiumBadges();
+});
 </script>
 
 </body>
