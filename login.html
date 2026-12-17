@@ -10,11 +10,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   
   <link rel="stylesheet" href="style.css">
+  
   <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#003366">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ASOO Edu">
-<link rel="apple-touch-icon" href="icon.svg">
+  <meta name="theme-color" content="#003366">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ASOO Edu">
+  <link rel="apple-touch-icon" href="icon.svg">
+  
 </head>
 
 <body>
@@ -36,6 +38,10 @@
       <p>Select your portal to continue.</p>
       
       <br>
+      
+      <button id="installAppBtn" onclick="installAsooApp()" style="display:none;width:100%;padding:16px;font-size:18px;background:#003366;color:white;margin-bottom:16px;">
+        📲 Install ASOO Edu App
+      </button>
       
       <button onclick="window.location.href='student-login.html'" style="width:100%;padding:18px;font-size:18px;">
         👨‍🎓 Registered Student
@@ -81,21 +87,52 @@
     
   </div>
   
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://gstatic.com"></script>
+  <script src="https://gstatic.com"></script>
   <script src="firebase-sync.js"></script>
   <script src="school-guard.js"></script>
   <script src="school-manager.js"></script>
   <script src="premium-manager.js"></script>
   
   <script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", function() {
-      navigator.serviceWorker.register("./sw.js").catch(function() {});
+    var deferredInstallPrompt = null;
+    
+    window.addEventListener("beforeinstallprompt", function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      var btn = document.getElementById("installAppBtn");
+      if (btn) {
+        btn.style.display = "block";
+      }
     });
-  }
-</script>
-
+    
+    function installAsooApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.then(function() {
+        deferredInstallPrompt = null;
+        var btn = document.getElementById("installAppBtn");
+        if (btn) {
+          btn.style.display = "none";
+        }
+      });
+    }
+    
+    window.addEventListener("appinstalled", function() {
+      deferredInstallPrompt = null;
+      var btn = document.getElementById("installAppBtn");
+      if (btn) {
+        btn.style.display = "none";
+      }
+    });
+    
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function() {
+        navigator.serviceWorker.register("./sw.js").catch(function() {});
+      });
+    }
+  </script>
+  
 </body>
 
 </html>
