@@ -251,6 +251,53 @@ function parseSectionBulk(objText, gapText, essayText) {
   return out;
 }
 
+function inspectBulkText(rawText, minParts, sectionLabel) {
+  var lines = (rawText || "").split("\n");
+  var valid = 0;
+  var badLines = [];
+  
+  for (var i = 0; i < lines.length; i++) {
+    var clean = lines[i].trim();
+    if (!clean) continue;
+    var parts = clean.split("|").map(function(x) { return x.trim(); }).filter(Boolean);
+    if (parts.length >= minParts) {
+      valid++;
+    } else {
+      badLines.push(sectionLabel + " line " + (i + 1));
+    }
+  }
+  return { valid: valid, badLines: badLines };
+}
+
+function previewSectionCounts(prefix) {
+  var obj = inspectBulkText(document.getElementById(prefix + "ObjBulk").value, 6, "Section A");
+  var gap = inspectBulkText(document.getElementById(prefix + "GapBulk").value, 2, "Section B");
+  var essay = inspectBulkText(document.getElementById(prefix + "EssayBulk").value, 2, "Section C");
+  
+  var allBad = obj.badLines.concat(gap.badLines, essay.badLines);
+  var total = obj.valid + gap.valid + essay.valid;
+  var box = document.getElementById(prefix + "PreviewBox");
+  if (!box) return;
+  
+  var color = allBad.length === 0 ? "#155724" : "#856404";
+  var bg = allBad.length === 0 ? "#d4edda" : "#fff3cd";
+  var border = allBad.length === 0 ? "#28a745" : "#ffc107";
+  
+  var msg = "<b>Ready:</b> " + obj.valid + " OBJ • " + gap.valid + " Gap • " + essay.valid + " Essay (<b>" + total + " total</b>)";
+  if (allBad.length > 0) {
+    msg += "<br><b>Fix missing | bars on:</b> " + allBad.join(", ");
+  }
+  
+  box.style.display = "block";
+  box.style.background = bg;
+  box.style.color = color;
+  box.style.border = "1px solid " + border;
+  box.style.padding = "10px";
+  box.style.borderRadius = "8px";
+  box.style.marginBottom = "12px";
+  box.innerHTML = msg;
+}
+
 function scheduledExamManager() {
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
     document.getElementById("app").innerHTML =
@@ -289,7 +336,11 @@ function scheduledExamManager() {
   html += '<small style="color:#555;">Format: <code>Question | Model Answer | key1, key2, key3</code></small><br>';
   html += '<textarea id="seEssayBulk" rows="5" placeholder="Define photosynthesis | Green plants make food using sunlight | plant, food, sunlight"></textarea><br><br>';
   
+html += '<div id="sePreviewBox" style="display:none;"></div>';
+html += '<button type="button" onclick="previewSectionCounts(\'se\')" style="background:#17a2b8;color:white;">👁 Check Line Counts</button> ';
+  
   html += '<button onclick="createLockedExam()">🔒 Save Locked Exam (Bulk)</button> ';
+  
   html += '<button onclick="easyCbtBuilder()">⚡ Easy Practice CBT Builder</button> ';
   html += '<button onclick="location.reload()">⬅ Dashboard</button><hr><br>';
   
@@ -428,6 +479,9 @@ function easyCbtBuilder() {
   html += '<label><b>Section C: Essay / Theory — Bulk Paste (meaning match, one per line)</b></label><br>';
   html += '<small style="color:#555;">Format: <code>Question | Model Answer | key1, key2, key3</code></small><br>';
   html += '<textarea id="ezEssayBulk" rows="5"></textarea><br><br>';
+  
+  html += '<div id="ezPreviewBox" style="display:none;"></div>';
+html += '<button type="button" onclick="previewSectionCounts(\'ez\')" style="background:#17a2b8;color:white;">👁 Check Line Counts</button> ';
   
   html += '<button onclick="saveEasyCbtSet()" style="background:#28a745;color:white;">💾 Publish Bulk Easy CBT</button> ';
   html += '<button onclick="scheduledExamManager()">⬅ Back</button></div>';
