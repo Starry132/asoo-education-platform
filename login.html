@@ -2,13 +2,9 @@
 <html>
 
 <head>
-  
   <title>ASOO Education Platform</title>
-  
   <meta charset="UTF-8">
-  
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
   <link rel="stylesheet" href="style.css">
   
   <link rel="manifest" href="manifest.json">
@@ -16,27 +12,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="ASOO Edu">
   <link rel="apple-touch-icon" href="icon.svg">
-  
 </head>
 
 <body>
   
   <header>
-    
     <h1>🎓 ASOO EDUCATION PLATFORM</h1>
-    
     <p>School Management & CBT Portal</p>
-    
   </header>
   
   <div class="container" id="app">
-    
     <div class="card">
-      
       <h2>Welcome</h2>
-      
       <p>Select your portal to continue.</p>
-      
       <br>
       
       <button id="installAppBtn" onclick="installAsooApp()" style="display:none;width:100%;padding:16px;font-size:18px;background:#003366;color:white;margin-bottom:16px;">
@@ -53,10 +41,18 @@
         📝 Applicant Form
       </button>
       
+      <button onclick="checkStudentStatusForm()" style="width:100%;padding:15px;font-size:16px;background:#198754;color:white;margin-top:10px;">
+        🎓 Check Student Admission & Password
+      </button>
+      
       <br><br>
       
       <button onclick="publicSchoolRegistration()" style="width:100%;padding:18px;font-size:18px;background:#00897b;">
         🏫 Register Your School
+      </button>
+      
+      <button onclick="checkSchoolStatusForm()" style="width:100%;padding:15px;font-size:16px;background:#00796b;color:white;margin-top:10px;">
+        🔎 Check School Approval & Password
       </button>
       
       <br><br>
@@ -82,13 +78,11 @@
       <button onclick="studentPremiumPortal()" style="width:100%;padding:18px;font-size:18px;background:#ff9800;">
         ⭐ Premium Services
       </button>
-      
     </div>
-    
   </div>
   
-  <script src="https://gstatic.com"></script>
-  <script src="https://gstatic.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="firebase-sync.js"></script>
   <script src="school-guard.js"></script>
   <script src="school-manager.js"></script>
@@ -101,9 +95,7 @@
       e.preventDefault();
       deferredInstallPrompt = e;
       var btn = document.getElementById("installAppBtn");
-      if (btn) {
-        btn.style.display = "block";
-      }
+      if (btn) btn.style.display = "block";
     });
     
     function installAsooApp() {
@@ -112,18 +104,14 @@
       deferredInstallPrompt.userChoice.then(function() {
         deferredInstallPrompt = null;
         var btn = document.getElementById("installAppBtn");
-        if (btn) {
-          btn.style.display = "none";
-        }
+        if (btn) btn.style.display = "none";
       });
     }
     
     window.addEventListener("appinstalled", function() {
       deferredInstallPrompt = null;
       var btn = document.getElementById("installAppBtn");
-      if (btn) {
-        btn.style.display = "none";
-      }
+      if (btn) btn.style.display = "none";
     });
     
     if ("serviceWorker" in navigator) {

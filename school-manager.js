@@ -444,3 +444,66 @@ function viewSchoolAdministrators() {
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
+/* =========================================
+   STUDENT APPROVAL & PASSWORD PICKUP SCREEN
+========================================= */
+
+function checkStudentStatusForm() {
+  var html = '<div class="card">';
+  html += '<h2>🎓 Check Student Admission & Password</h2>';
+  html += '<p style="color:#666;">Enter your Application ID and the Email you applied with to pick up your Student ID and generated password.</p><br>';
+  html += '<label><b>Application ID</b></label><br><br>';
+  html += '<input type="text" id="chkAppId" placeholder="e.g. APP123456" style="text-transform:uppercase;"><br><br>';
+  html += '<label><b>Email Used on Application</b></label><br><br>';
+  html += '<input type="email" id="chkAppEmail" placeholder="Enter your email"><br><br>';
+  html += '<button onclick="runStudentStatusCheck()" style="background:#198754;color:white;">🔎 Check Status & Password</button> ';
+  html += '<button onclick="window.location.href=\'login.html\'">⬅ Back</button>';
+  html += '<div id="studentStatusResult" style="margin-top:15px;"></div>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function runStudentStatusCheck() {
+  var appId = document.getElementById("chkAppId").value.trim().toUpperCase();
+  var email = document.getElementById("chkAppEmail").value.trim().toLowerCase();
+  var box = document.getElementById("studentStatusResult");
+  
+  if (!appId || !email) {
+    box.innerHTML = '<p style="color:#dc3545;">Please enter both your Application ID and Email.</p>';
+    return;
+  }
+  
+  var applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  var found = applicants.find(function(a) {
+    return (a.applicantId || "").trim().toUpperCase() === appId &&
+      (a.email || "").trim().toLowerCase() === email;
+  });
+  
+  if (!found) {
+    box.innerHTML = '<p style="color:#dc3545;">No matching student application found. Check your Application ID and Email.</p>';
+    return;
+  }
+  
+  if (found.status === "Pending") {
+    box.innerHTML = '<p style="color:#856404;background:#fff3cd;padding:12px;border-radius:8px;">⏳ Your application to <b>' + (found.school || "your school") + '</b> is still awaiting School Admin approval.</p>';
+    return;
+  }
+  
+  if (found.status === "Rejected") {
+    box.innerHTML = '<p style="color:#721c24;background:#f8d7da;padding:12px;border-radius:8px;">❌ Application rejected. Reason: ' + (found.rejectionReason || "Contact your school.") + '</p>';
+    return;
+  }
+  
+  var passNote = found.temporaryPassword ?
+    '<p><b>Generated Password:</b> <span style="font-size:18px;font-weight:bold;">' + found.temporaryPassword + '</span></p>' :
+    '<p>You already replaced your temporary password with your own private password.</p>';
+  
+  box.innerHTML =
+    '<div style="background:#d4edda;color:#155724;padding:14px;border-radius:8px;">' +
+    '<p><b>✅ Admission Approved:</b> ' + (found.school || "") + '</p>' +
+    '<p><b>Student ID:</b> <span style="font-size:18px;font-weight:bold;">' + (found.studentId || "") + '</span></p>' +
+    '<p><b>Login Email:</b> ' + found.email + '</p>' +
+    passNote +
+    '<button onclick="window.location.href=\'student-login.html\'" style="background:#003366;color:white;">👨‍🎓 Go to Student Login</button>' +
+    '</div>';
+}
