@@ -617,27 +617,45 @@ function deleteResult(index) {
 }
 
 function reviewStudentApplications() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    document.getElementById("app").innerHTML =
+      '<div class="card"><h2>🔒 Private School Data</h2>' +
+      '<p>Student applications belong privately to each school. Only the approved School Administrator can view and approve their school\'s students.</p>' +
+      '<button onclick="location.reload()">⬅ Dashboard</button></div>';
+    return;
+  }
+  
   let allApplicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  let applicants = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allApplicants) : allApplicants;
-
+  let applicants = typeof filterByActiveSchool === "function" ?
+    filterByActiveSchool(allApplicants, "applicantBank") :
+    [];
+  
   let html = '<div class="card">';
-  html += '<h2>📝 Student Applications</h2>';
-
+  html += '<h2>📝 Student Applications (Your School Only)</h2>';
+  
   if (applicants.length === 0) {
-    html += '<p>No student applications submitted yet.</p>';
+    html += '<p>No student applications submitted for your school yet.</p>';
   } else {
     for (let i = 0; i < applicants.length; i++) {
       let app = applicants[i];
       let realIndex = allApplicants.indexOf(app);
-
+      
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += '<p><b>Name:</b> ' + app.fullName + '</p>';
       html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
-      html += '<p><b>Institution:</b> ' + (app.school || 'N/A') + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
       html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
-
+      
+      if (app.status === "Approved") {
+        html += '<p><b>Student ID:</b> ' + (app.studentId || 'N/A') + '</p>';
+        if (app.temporaryPassword) {
+          html += '<p><b>Generated Password:</b> ' + app.temporaryPassword + '</p>';
+        } else {
+          html += '<p><small style="color:#555;">Student already changed their temporary password.</small></p>';
+        }
+      }
+      
       if (app.status === "Pending") {
         html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve</button> ';
         html += '<button onclick="rejectApplicant(' + realIndex + ')" style="background:red;color:white;">❌ Reject</button>';
@@ -645,12 +663,11 @@ function reviewStudentApplications() {
       html += '</div>';
     }
   }
-
+  
   html += '<button onclick="location.reload()">⬅ Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
-
 function approveApplicant(index) {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
