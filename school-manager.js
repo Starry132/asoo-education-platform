@@ -412,6 +412,26 @@ function completeSchoolAdminSignIn(school) {
   window.location.href = "admin-dashboard.html";
 }
 
+function copyAsooCredentials(title, idLabel, idValue, emailValue, tempPass) {
+  var lines = [
+    title,
+    idLabel + ": " + idValue,
+    "Email: " + emailValue,
+    "Generated Password: " + tempPass
+  ];
+  var text = lines.join("\n");
+  
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() {
+      alert("📋 Copied!\n\n" + text);
+    }).catch(function() {
+      prompt("Copy these login details:", text);
+    });
+  } else {
+    prompt("Copy these login details:", text);
+  }
+}
+
 function viewSchoolAdministrators() {
   var schools = getSchools();
   var html = '<div class="card">';
@@ -431,6 +451,12 @@ function viewSchoolAdministrators() {
       html += '<p><b>Status:</b> <span style="color:' + color + ';font-weight:bold;">' + s.status + '</span></p>';
       if (s.status === "Approved" && s.temporaryPassword) {
         html += '<p><b>Generated Password:</b> ' + s.temporaryPassword + '</p>';
+        html += '<button onclick="copyAsooCredentials(' +
+          JSON.stringify(s.name).replace(/"/g, "&quot;") + ',\'School ID\',' +
+          JSON.stringify(s.id).replace(/"/g, "&quot;") + ',' +
+          JSON.stringify(s.adminEmail).replace(/"/g, "&quot;") + ',' +
+          JSON.stringify(s.temporaryPassword).replace(/"/g, "&quot;") +
+          ')" style="background:#003366;color:white;">📋 Copy Login Details</button>';
       }
       if (s.status === "Pending" && typeof isSuperAdmin === "function" && isSuperAdmin()) {
         html += '<button onclick="approveSchoolApplication(' + i + ')" style="background:green;color:white;">✅ Approve School</button> ';

@@ -470,6 +470,21 @@ function reviewStudentApplications() {
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
       html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
       
+      if (app.status === "Approved") {
+        html += '<p><b>Student ID:</b> ' + (app.studentId || 'N/A') + '</p>';
+        if (app.temporaryPassword) {
+          html += '<p><b>Generated Password:</b> ' + app.temporaryPassword + '</p>';
+          html += '<button onclick="copyAsooCredentials(' +
+            JSON.stringify(app.fullName + " (" + (app.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
+            JSON.stringify(app.studentId || "").replace(/"/g, "&quot;") + ',' +
+            JSON.stringify(app.email || "").replace(/"/g, "&quot;") + ',' +
+            JSON.stringify(app.temporaryPassword).replace(/"/g, "&quot;") +
+            ')" style="background:#003366;color:white;">📋 Copy Login Details</button>';
+        } else {
+          html += '<p><small style="color:#555;">Student already changed their temporary password.</small></p>';
+        }
+      }
+      
       if (app.status === "Pending") {
         html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve</button> ';
         html += '<button onclick="rejectApplicant(' + realIndex + ')" style="background:red;color:white;">❌ Reject</button>';
