@@ -91,66 +91,96 @@ function saveSchool(isPublic) {
     return;
   }
   
-  var schools = getSchools();
-  var dup = schools.find(function(s) {
-    return (s.name || "").trim().toLowerCase() === schoolName.toLowerCase();
-  });
-  if (dup) {
-    alert("⚠ A school with this name already exists.");
-    return;
+  function finishSave(schools) {
+    var dup = schools.find(function(s) {
+      return (s.name || "").trim().toLowerCase() === schoolName.toLowerCase();
+    });
+    if (dup) {
+      alert("⚠ A school with this name already exists.");
+      return;
+    }
+    
+    var schoolId = generateUniqueSchoolId(schools);
+    var initialStatus = isPublic ? "Pending" : "Approved";
+    var generatedPass = isPublic ? "" : makeSchoolTempPassword();
+    
+    var newSchool = {
+      id: schoolId,
+      name: schoolName,
+      email: schoolEmail,
+      phone: schoolPhone,
+      address: schoolAddress,
+      adminName: adminName,
+      adminEmail: adminEmail,
+      adminPassword: generatedPass,
+      temporaryPassword: generatedPass,
+      mustChangePassword: true,
+      status: initialStatus,
+      createdAt: new Date().toLocaleString()
+    };
+    
+    schools.push(newSchool);
+    var schoolsJson = JSON.stringify(schools);
+    saveSchools(schools);
+    
+    var schoolAdmins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
+    schoolAdmins.push({
+      schoolId: schoolId,
+      schoolName: schoolName,
+      fullName: adminName,
+      email: adminEmail,
+      password: generatedPass,
+      mustChangePassword: true,
+      status: initialStatus,
+      createdAt: new Date().toLocaleString()
+    });
+    localStorage.setItem("schoolAdministrators", JSON.stringify(schoolAdmins));
+    
+    function afterCloudUpload() {
+      if (!isPublic) {
+        activateApprovedSchoolRecords(newSchool);
+        alert(
+          "🏫 School Approved!\n\n" +
+          "School ID: " + schoolId + "\n" +
+          "Login Email: " + adminEmail + "\n" +
+          "Generated Password: " + generatedPass
+        );
+        registerSchool();
+      } else {
+        alert(
+          "✅ School Application Saved to Cloud!\n\n" +
+          "Your School ID is: " + schoolId + "\n" +
+          "Use 'Check School Approval & Password' on login.html once approved."
+        );
+        window.location.href = "login.html";
+      }
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("schools").set({
+        data: schoolsJson,
+        updatedAt: new Date().toISOString()
+      }).then(afterCloudUpload).catch(function(err) {
+        alert("Cloud save failed: " + err.message);
+      });
+    } else {
+      alert("⚠ Firebase did not load on this page. Check firebase-sync.js line 8.");
+      afterCloudUpload();
+    }
   }
   
-  var schoolId = generateUniqueSchoolId(schools);
-  var initialStatus = isPublic ? "Pending" : "Approved";
-  var generatedPass = isPublic ? "" : makeSchoolTempPassword();
-  
-  var newSchool = {
-    id: schoolId,
-    name: schoolName,
-    email: schoolEmail,
-    phone: schoolPhone,
-    address: schoolAddress,
-    adminName: adminName,
-    adminEmail: adminEmail,
-    adminPassword: generatedPass,
-    temporaryPassword: generatedPass,
-    mustChangePassword: true,
-    status: initialStatus,
-    createdAt: new Date().toLocaleString()
-  };
-  
-  schools.push(newSchool);
-  saveSchools(schools);
-  
-  var schoolAdmins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
-  schoolAdmins.push({
-    schoolId: schoolId,
-    schoolName: schoolName,
-    fullName: adminName,
-    email: adminEmail,
-    password: generatedPass,
-    mustChangePassword: true,
-    status: initialStatus,
-    createdAt: new Date().toLocaleString()
-  });
-  localStorage.setItem("schoolAdministrators", JSON.stringify(schoolAdmins));
-  
-  if (!isPublic) {
-    activateApprovedSchoolRecords(newSchool);
-    alert(
-      "🏫 School Approved!\n\n" +
-      "School ID: " + schoolId + "\n" +
-      "Login Email: " + adminEmail + "\n" +
-      "Generated Password: " + generatedPass
-    );
-    registerSchool();
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
+      var cloudList = [];
+      if (doc.exists && doc.data().data) {
+        cloudList = JSON.parse(doc.data().data) || [];
+      }
+      finishSave(cloudList);
+    }).catch(function() {
+      finishSave(getSchools());
+    });
   } else {
-    alert(
-      "✅ School Application Submitted!\n\n" +
-      "Your School ID is: " + schoolId + "\n" +
-      "Save this ID and use 'Check School Approval & Password' on login.html once approved."
-    );
-    window.location.href = "login.html";
+    finishSave(getSchools());
   }
 }
 function activateApprovedSchoolRecords(school) {
