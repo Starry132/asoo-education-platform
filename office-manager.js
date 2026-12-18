@@ -405,7 +405,7 @@ function officeApproveApplicants() {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let html = '<div class="card"><h3>📝 Pending Student Applications</h3>';
   let found = false;
-
+  
   for (let i = 0; i < applicants.length; i++) {
     let app = applicants[i];
     let sameSchool = (app.school || app.institution || "").toLowerCase() === (staff.school || "").toLowerCase();
@@ -416,7 +416,8 @@ function officeApproveApplicants() {
       html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
-      html += '<button onclick="officeConfirmAdmit(' + i + ')" style="background:green;color:white;">✅ Approve Admission</button>';
+      html += '<button onclick="officeConfirmAdmit(' + i + ')" style="background:green;color:white;">✅ Approve Admission</button> ';
+      html += '<button onclick="officeDeclineApplicant(' + i + ')" style="background:#dc3545;color:white;">❌ Reject / Decline</button>';
       html += '</div>';
     }
   }
@@ -429,27 +430,61 @@ function officeConfirmAdmit(index) {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let app = applicants[index];
+  if (!app) return;
+  
+  if (typeof schoolHasRoomForAnotherStudent === "function" &&
+    !schoolHasRoomForAnotherStudent(app.school || app.institution || "")) {
+    return;
+  }
+  
   let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
   let tempPass = "ASOO" + Math.floor(1000 + Math.random() * 9000);
-
+  let emailLow = (app.email || "").trim().toLowerCase();
+  
   app.status = "Approved";
   app.studentId = studentId;
   app.temporaryPassword = tempPass;
-
+  app.mustChangePassword = true;
+  
+  students = students.filter(function(s) {
+    return (s.email || "").trim().toLowerCase() !== emailLow;
+  });
+  
   students.push({
     fullName: app.fullName,
-    email: app.email,
-    phone: app.phone,
+    email: emailLow,
+    phone: app.phone || "",
     institution: app.school,
-    department: app.department,
+    school: app.school,
+    department: app.department || "",
     level: "100 Level",
     studentId: studentId,
-    password: tempPass
+    password: tempPass,
+    mustChangePassword: true,
+    role: "Student",
+    status: "Active"
   });
-
+  
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   localStorage.setItem("studentAccounts", JSON.stringify(students));
   alert("✅ Admitted! Student ID: " + studentId + " | Temp Password: " + tempPass);
+  loadOfficeDashboard();
+  officeApproveApplicants();
+}
+
+function officeDeclineApplicant(index) {
+  let reason = prompt("Enter reason for rejecting/declining this student application:");
+  if (reason === null) return;
+  
+  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  if (!applicants[index]) return;
+  
+  applicants[index].status = "Rejected";
+  applicants[index].rejectionReason = reason.trim() || "Declined by Administrator Office";
+  applicants[index].reviewedAt = new Date().toLocaleDateString();
+  
+  localStorage.setItem("applicantBank", JSON.stringify(applicants));
+  alert("❌ Student application rejected.");
   loadOfficeDashboard();
   officeApproveApplicants();
 }
