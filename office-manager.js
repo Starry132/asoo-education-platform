@@ -459,18 +459,28 @@ function officeApproveResults() {
   let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
   let html = '<div class="card"><h3>📑 School CBT Exam Results</h3>';
   let found = false;
-
+  
   for (let i = 0; i < results.length; i++) {
     let r = results[i];
-    if ((r.institution || "").toLowerCase() === (staff.school || "").toLowerCase()) {
+    let rSchool = (r.institution || r.school || "").toLowerCase();
+    if (rSchool === (staff.school || "").toLowerCase()) {
       found = true;
+      let isDeclined = r.status === "Declined";
+      let statusLabel = r.approved ?
+        "✅ Ratified / Approved" :
+        (isDeclined ? "❌ Declined / Rejected" : "🟡 Pending Approval");
+      
       html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
       html += '<p><b>Student:</b> ' + r.student + '</p>';
       html += '<p><b>Course:</b> ' + (r.course || "General") + '</p>';
       html += '<p><b>Score:</b> ' + r.score + '/' + r.total + ' (' + r.percentage + '% - Grade ' + r.grade + ')</p>';
-      html += '<p><b>Status:</b> ' + (r.approved ? "✅ Ratified / Approved" : "🟡 Pending Approval") + '</p>';
-      if (!r.approved) {
-        html += '<button onclick="ratifyResult(' + i + ')" style="background:green;color:white;">✅ Ratify Result</button>';
+      html += '<p><b>Status:</b> ' + statusLabel + '</p>';
+      if (isDeclined && r.declineReason) {
+        html += '<p><small style="color:#dc3545;"><b>Reason:</b> ' + r.declineReason + '</small></p>';
+      }
+      if (!r.approved && !isDeclined) {
+        html += '<button onclick="ratifyResult(' + i + ')" style="background:green;color:white;">✅ Ratify Result</button> ';
+        html += '<button onclick="declineCbtResult(' + i + ')" style="background:#dc3545;color:white;">❌ Reject / Decline</button>';
       }
       html += '</div>';
     }
@@ -482,9 +492,30 @@ function officeApproveResults() {
 
 function ratifyResult(index) {
   let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!results[index]) return;
   results[index].approved = true;
+  results[index].status = "Ratified";
+  results[index].declineReason = "";
   localStorage.setItem("cbtResults", JSON.stringify(results));
   alert("✅ Result Officially Ratified!");
+  officeApproveResults();
+}
+
+function declineCbtResult(index) {
+  let reason = prompt("Enter reason for declining/rejecting this CBT result:");
+  if (reason === null) return;
+  
+  let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!results[index]) return;
+  
+  results[index].approved = false;
+  results[index].ratified = false;
+  results[index].status = "Declined";
+  results[index].declineReason = reason.trim() || "Declined by Administrator Office";
+  results[index].reviewedAt = new Date().toLocaleDateString();
+  
+  localStorage.setItem("cbtResults", JSON.stringify(results));
+  alert("❌ CBT result marked as Declined.");
   officeApproveResults();
 }
 

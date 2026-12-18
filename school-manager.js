@@ -64,6 +64,20 @@ function makeSchoolTempPassword() {
   return "SCHPASS" + Math.floor(1000 + Math.random() * 9000);
 }
 
+function generateUniqueSchoolId(schools) {
+  var maxNum = 0;
+  for (var i = 0; i < schools.length; i++) {
+    var m = String(schools[i].id || "").match(/^SCH(\d+)/i);
+    if (m) {
+      var n = parseInt(m[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  var nextSeq = String(maxNum + 1).padStart(3, "0");
+  var suffix = String(Math.floor(100 + Math.random() * 900));
+  return "SCH" + nextSeq + "-" + suffix;
+}
+
 function saveSchool(isPublic) {
   var schoolName = document.getElementById("schoolName").value.trim();
   var schoolEmail = document.getElementById("schoolEmail").value.trim().toLowerCase();
@@ -86,7 +100,7 @@ function saveSchool(isPublic) {
     return;
   }
   
-  var schoolId = "SCH" + (schools.length + 1).toString().padStart(3, "0");
+  var schoolId = generateUniqueSchoolId(schools);
   var initialStatus = isPublic ? "Pending" : "Approved";
   var generatedPass = isPublic ? "" : makeSchoolTempPassword();
   
@@ -134,12 +148,11 @@ function saveSchool(isPublic) {
     alert(
       "✅ School Application Submitted!\n\n" +
       "Your School ID is: " + schoolId + "\n" +
-      "Check 'Check School Approval & Password' on the login page later to receive your generated password once approved."
+      "Save this ID and use 'Check School Approval & Password' on login.html once approved."
     );
     window.location.href = "login.html";
   }
 }
-
 function activateApprovedSchoolRecords(school) {
   var institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
   var hasInst = institutions.find(function(i) {
@@ -439,10 +452,10 @@ function copyAsooCredentials(title, idLabel, idValue, emailValue, tempPass) {
   }
 }
 
-function viewSchoolAdministrators() {
-  var schools = getSchools();
+function renderSchoolAdminCards(schools) {
   var html = '<div class="card">';
-  html += '<h2>👤 School Applications & Administrators</h2><br>';
+  html += '<h2>👤 School Applications & Administrators</h2>';
+  html += '<button onclick="viewSchoolAdministrators()" style="margin-bottom:12px;">🔄 Refresh List</button><br>';
   
   if (schools.length === 0) {
     html += '<p>No School Applications Found.</p>';
@@ -476,6 +489,32 @@ function viewSchoolAdministrators() {
   html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
+}
+
+function viewSchoolAdministrators() {
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem("schools", doc.data().data);
+      }
+      var list = getSchools();
+      var seen = {};
+      var repaired = false;
+      for (var i = 0; i < list.length; i++) {
+        if (!list[i].id || seen[list[i].id]) {
+          list[i].id = generateUniqueSchoolId(list);
+          repaired = true;
+        }
+        seen[list[i].id] = true;
+      }
+      if (repaired) saveSchools(list);
+      renderSchoolAdminCards(list);
+    }).catch(function() {
+      renderSchoolAdminCards(getSchools());
+    });
+  } else {
+    renderSchoolAdminCards(getSchools());
+  }
 }
 /* =========================================
    STUDENT APPROVAL & PASSWORD PICKUP SCREEN
