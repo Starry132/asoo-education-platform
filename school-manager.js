@@ -284,8 +284,15 @@ function runSchoolStatusCheck() {
     return;
   }
   
-  var passNote = found.mustChangePassword ?
-    '<p><b>Generated Password:</b> <span style="font-size:18px;font-weight:bold;">' + (found.temporaryPassword || found.adminPassword) + '</span></p>' :
+  var tempPass = found.temporaryPassword || (found.mustChangePassword ? found.adminPassword : "");
+  var passNote = tempPass ?
+    '<p><b>Generated Password:</b> <span style="font-size:18px;font-weight:bold;">' + tempPass + '</span></p>' +
+    '<button onclick="copyAsooCredentials(' +
+    JSON.stringify(found.name).replace(/"/g, "&quot;") + ',\'School ID\',' +
+    JSON.stringify(found.id).replace(/"/g, "&quot;") + ',' +
+    JSON.stringify(found.adminEmail).replace(/"/g, "&quot;") + ',' +
+    JSON.stringify(tempPass).replace(/"/g, "&quot;") +
+    ')" style="background:#003366;color:white;margin-right:8px;">📋 Copy Login Details</button>' :
     '<p>You already changed your password to your own private password.</p>';
   
   box.innerHTML =
@@ -509,19 +516,23 @@ function runStudentStatusCheck() {
     box.innerHTML = '<p style="color:#dc3545;">No matching student application found. Check your Application ID and Email.</p>';
     return;
   }
-  
   if (found.status === "Pending") {
     box.innerHTML = '<p style="color:#856404;background:#fff3cd;padding:12px;border-radius:8px;">⏳ Your application to <b>' + (found.school || "your school") + '</b> is still awaiting School Admin approval.</p>';
     return;
   }
-  
   if (found.status === "Rejected") {
     box.innerHTML = '<p style="color:#721c24;background:#f8d7da;padding:12px;border-radius:8px;">❌ Application rejected. Reason: ' + (found.rejectionReason || "Contact your school.") + '</p>';
     return;
   }
   
   var passNote = found.temporaryPassword ?
-    '<p><b>Generated Password:</b> <span style="font-size:18px;font-weight:bold;">' + found.temporaryPassword + '</span></p>' :
+    '<p><b>Generated Password:</b> <span style="font-size:18px;font-weight:bold;">' + found.temporaryPassword + '</span></p>' +
+    '<button onclick="copyAsooCredentials(' +
+    JSON.stringify((found.fullName || "Student") + " (" + (found.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
+    JSON.stringify(found.studentId || "").replace(/"/g, "&quot;") + ',' +
+    JSON.stringify(found.email || "").replace(/"/g, "&quot;") + ',' +
+    JSON.stringify(found.temporaryPassword).replace(/"/g, "&quot;") +
+    ')" style="background:#003366;color:white;margin-right:8px;">📋 Copy Login Details</button>' :
     '<p>You already replaced your temporary password with your own private password.</p>';
   
   box.innerHTML =
