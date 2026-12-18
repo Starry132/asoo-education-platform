@@ -1,4 +1,4 @@
-const CACHE_NAME = "asoo-edu-pwa-v1";
+const CACHE_NAME = "asoo-edu-pwa-v2";
 const APP_FILES = [
   "./login.html",
   "./index.html",

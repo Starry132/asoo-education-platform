@@ -522,28 +522,50 @@ function renderSchoolAdminCards(schools) {
 }
 
 function viewSchoolAdministrators() {
+  var localList = getSchools();
+  
   if (typeof asooDb !== "undefined" && asooDb) {
     asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
+      var cloudList = [];
       if (doc.exists && doc.data().data) {
-        localStorage.setItem("schools", doc.data().data);
+        try {
+          cloudList = JSON.parse(doc.data().data) || [];
+        } catch (e) {
+          cloudList = [];
+        }
       }
-      var list = getSchools();
+      
+      // Merge cloud + local by school name so no registration is lost
+      var merged = cloudList.slice();
+      localList.forEach(function(loc) {
+        var exists = merged.some(function(c) {
+          return (c.name || "").trim().toLowerCase() === (loc.name || "").trim().toLowerCase();
+        });
+        if (!exists) merged.push(loc);
+      });
+      
       var seen = {};
       var repaired = false;
-      for (var i = 0; i < list.length; i++) {
-        if (!list[i].id || seen[list[i].id]) {
-          list[i].id = generateUniqueSchoolId(list);
+      for (var i = 0; i < merged.length; i++) {
+        if (!merged[i].id || seen[merged[i].id]) {
+          merged[i].id = generateUniqueSchoolId(merged);
           repaired = true;
         }
-        seen[list[i].id] = true;
+        seen[merged[i].id] = true;
       }
-      if (repaired) saveSchools(list);
-      renderSchoolAdminCards(list);
-    }).catch(function() {
-      renderSchoolAdminCards(getSchools());
+      
+      localStorage.setItem("schools", JSON.stringify(merged));
+      if (repaired || merged.length > cloudList.length) {
+        saveSchools(merged);
+      }
+      renderSchoolAdminCards(merged);
+    }).catch(function(err) {
+      alert("Firestore read error on schools: " + err.message);
+      renderSchoolAdminCards(localList);
     });
   } else {
-    renderSchoolAdminCards(getSchools());
+    alert("Firebase (asooDb) is not loaded on admin-dashboard.html.");
+    renderSchoolAdminCards(localList);
   }
 }
 /* =========================================
