@@ -400,16 +400,34 @@ function loadOfficeDashboard() {
   document.getElementById("officeContent").innerHTML = "";
 }
 
-function officeApproveApplicants() {
+function officeApproveApplicants(tab) {
+  let activeTab = tab === "declined" ? "declined" : "pending";
   let staff = getLoggedInStaff();
+  let schoolKey = (staff.school || "").toLowerCase();
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  let html = '<div class="card"><h3>📝 Pending Student Applications</h3>';
-  let found = false;
   
+  let pendingCount = 0;
+  let declinedCount = 0;
+  for (let c = 0; c < applicants.length; c++) {
+    let same = (applicants[c].school || applicants[c].institution || "").toLowerCase() === schoolKey;
+    if (!same) continue;
+    if (applicants[c].status === "Pending") pendingCount++;
+    if (applicants[c].status === "Rejected") declinedCount++;
+  }
+  
+  let html = '<div class="card"><h3>📝 Student Applications</h3>';
+  html += '<div style="margin:10px 0 14px 0;">';
+  html += '<button onclick="officeApproveApplicants(\'pending\')" style="background:' + (activeTab === "pending" ? "#003366" : "#6c757d") + ';color:white;">🟡 Pending (' + pendingCount + ')</button> ';
+  html += '<button onclick="officeApproveApplicants(\'declined\')" style="background:' + (activeTab === "declined" ? "#dc3545" : "#6c757d") + ';color:white;">❌ Declined (' + declinedCount + ')</button>';
+  html += '</div>';
+  
+  let found = false;
   for (let i = 0; i < applicants.length; i++) {
     let app = applicants[i];
-    let sameSchool = (app.school || app.institution || "").toLowerCase() === (staff.school || "").toLowerCase();
-    if (sameSchool && app.status === "Pending") {
+    let sameSchool = (app.school || app.institution || "").toLowerCase() === schoolKey;
+    if (!sameSchool) continue;
+    
+    if (activeTab === "pending" && app.status === "Pending") {
       found = true;
       html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
       html += '<p><b>Name:</b> ' + app.fullName + '</p>';
@@ -420,12 +438,45 @@ function officeApproveApplicants() {
       html += '<button onclick="officeDeclineApplicant(' + i + ')" style="background:#dc3545;color:white;">❌ Reject / Decline</button>';
       html += '</div>';
     }
+    
+    if (activeTab === "declined" && app.status === "Rejected") {
+      found = true;
+      html += '<div style="border:1px solid #f5c2c7;background:#fff5f5;padding:12px;margin-bottom:12px;border-radius:8px;">';
+      html += '<p><b>Name:</b> ' + app.fullName + '</p>';
+      html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
+      html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
+      html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
+      html += '<p style="color:#dc3545;"><b>Reason:</b> ' + (app.rejectionReason || 'Declined by Administrator Office') + '</p>';
+      if (app.reviewedAt) {
+        html += '<p><small><b>Reviewed:</b> ' + app.reviewedAt + '</small></p>';
+      }
+      html += '<button onclick="officeReopenApplicant(' + i + ')" style="background:#003366;color:white;">↩ Move Back to Pending</button>';
+      html += '</div>';
+    }
   }
-  if (!found) html += '<p>No pending applications for ' + staff.school + '.</p>';
+  
+  if (!found) {
+    html += activeTab === "pending" ?
+      '<p>No pending applications for ' + staff.school + '.</p>' :
+      '<p>No declined applications for ' + staff.school + '.</p>';
+  }
+  
   html += '<button onclick="loadOfficeDashboard()">⬅ Close</button></div>';
   document.getElementById("officeContent").innerHTML = html;
 }
 
+function officeReopenApplicant(index) {
+  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  if (!applicants[index]) return;
+  
+  applicants[index].status = "Pending";
+  applicants[index].rejectionReason = "";
+  localStorage.setItem("applicantBank", JSON.stringify(applicants));
+  
+  alert("↩ Application moved back to Pending.");
+  loadOfficeDashboard();
+  officeApproveApplicants("declined");
+}
 function officeConfirmAdmit(index) {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
