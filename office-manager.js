@@ -540,40 +540,83 @@ function officeDeclineApplicant(index) {
   officeApproveApplicants();
 }
 
-function officeApproveResults() {
+function officeApproveResults(tab) {
+  let activeTab = (tab === "ratified" || tab === "declined") ? tab : "pending";
   let staff = getLoggedInStaff();
+  let schoolKey = (staff.school || "").toLowerCase();
   let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
-  let html = '<div class="card"><h3>📑 School CBT Exam Results</h3>';
-  let found = false;
   
+  let pendingCount = 0;
+  let ratifiedCount = 0;
+  let declinedCount = 0;
+  
+  for (let c = 0; c < results.length; c++) {
+    let rSchool = (results[c].institution || results[c].school || "").toLowerCase();
+    if (rSchool !== schoolKey) continue;
+    if (results[c].approved) ratifiedCount++;
+    else if (results[c].status === "Declined") declinedCount++;
+    else pendingCount++;
+  }
+  
+  let html = '<div class="card"><h3>📑 School CBT Exam Results</h3>';
+  html += '<div style="margin:10px 0 14px 0;">';
+  html += '<button onclick="officeApproveResults(\'pending\')" style="background:' + (activeTab === "pending" ? "#003366" : "#6c757d") + ';color:white;">🟡 Pending (' + pendingCount + ')</button> ';
+  html += '<button onclick="officeApproveResults(\'ratified\')" style="background:' + (activeTab === "ratified" ? "#198754" : "#6c757d") + ';color:white;">✅ Ratified (' + ratifiedCount + ')</button> ';
+  html += '<button onclick="officeApproveResults(\'declined\')" style="background:' + (activeTab === "declined" ? "#dc3545" : "#6c757d") + ';color:white;">❌ Declined (' + declinedCount + ')</button>';
+  html += '</div>';
+  
+  let found = false;
   for (let i = 0; i < results.length; i++) {
     let r = results[i];
     let rSchool = (r.institution || r.school || "").toLowerCase();
-    if (rSchool === (staff.school || "").toLowerCase()) {
-      found = true;
-      let isDeclined = r.status === "Declined";
-      let statusLabel = r.approved ?
-        "✅ Ratified / Approved" :
-        (isDeclined ? "❌ Declined / Rejected" : "🟡 Pending Approval");
-      
-      html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
-      html += '<p><b>Student:</b> ' + r.student + '</p>';
-      html += '<p><b>Course:</b> ' + (r.course || "General") + '</p>';
-      html += '<p><b>Score:</b> ' + r.score + '/' + r.total + ' (' + r.percentage + '% - Grade ' + r.grade + ')</p>';
-      html += '<p><b>Status:</b> ' + statusLabel + '</p>';
-      if (isDeclined && r.declineReason) {
-        html += '<p><small style="color:#dc3545;"><b>Reason:</b> ' + r.declineReason + '</small></p>';
+    if (rSchool !== schoolKey) continue;
+    
+    let state = r.approved ? "ratified" : (r.status === "Declined" ? "declined" : "pending");
+    if (state !== activeTab) continue;
+    
+    found = true;
+    let cardStyle = state === "declined" ?
+      "border:1px solid #f5c2c7;background:#fff5f5;padding:12px;margin-bottom:12px;border-radius:8px;" :
+      "border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;";
+    
+    html += '<div style="' + cardStyle + '">';
+    html += '<p><b>Student:</b> ' + r.student + '</p>';
+    html += '<p><b>Course:</b> ' + (r.course || "General") + '</p>';
+    html += '<p><b>Score:</b> ' + r.score + '/' + r.total + ' (' + r.percentage + '% - Grade ' + r.grade + ')</p>';
+    
+    if (state === "pending") {
+      html += '<button onclick="ratifyResult(' + i + ')" style="background:green;color:white;">✅ Ratify Result</button> ';
+      html += '<button onclick="declineCbtResult(' + i + ')" style="background:#dc3545;color:white;">❌ Reject / Decline</button>';
+    } else if (state === "declined") {
+      html += '<p style="color:#dc3545;"><b>Reason:</b> ' + (r.declineReason || "Declined by Administrator Office") + '</p>';
+      if (r.reviewedAt) {
+        html += '<p><small><b>Reviewed:</b> ' + r.reviewedAt + '</small></p>';
       }
-      if (!r.approved && !isDeclined) {
-        html += '<button onclick="ratifyResult(' + i + ')" style="background:green;color:white;">✅ Ratify Result</button> ';
-        html += '<button onclick="declineCbtResult(' + i + ')" style="background:#dc3545;color:white;">❌ Reject / Decline</button>';
-      }
-      html += '</div>';
+      html += '<button onclick="officeReopenResult(' + i + ')" style="background:#003366;color:white;">↩ Move Back to Pending</button>';
     }
+    html += '</div>';
   }
-  if (!found) html += '<p>No CBT results recorded for ' + staff.school + ' yet.</p>';
+  
+  if (!found) {
+    html += '<p>No ' + activeTab + ' CBT results for ' + staff.school + '.</p>';
+  }
+  
   html += '<button onclick="loadOfficeDashboard()">⬅ Close</button></div>';
   document.getElementById("officeContent").innerHTML = html;
+}
+
+function officeReopenResult(index) {
+  let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!results[index]) return;
+  
+  results[index].approved = false;
+  results[index].ratified = false;
+  results[index].status = "Pending";
+  results[index].declineReason = "";
+  localStorage.setItem("cbtResults", JSON.stringify(results));
+  
+  alert("↩ CBT result moved back to Pending.");
+  officeApproveResults("declined");
 }
 
 function ratifyResult(index) {
