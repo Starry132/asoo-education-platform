@@ -87,9 +87,100 @@ function saveSchool(isPublic) {
   var adminEmail = document.getElementById("adminEmail").value.trim().toLowerCase();
   
   if (!schoolName || !schoolEmail || !schoolPhone || !schoolAddress || !adminName || !adminEmail) {
-    alert("⚠ Please fill all fields.");
+    alert("Please fill all fields.");
     return;
   }
+  
+  function commitNewSchool(schools) {
+    if (!Array.isArray(schools)) schools = [];
+    var dup = schools.find(function(s) {
+      return s && (s.name || "").trim().toLowerCase() === schoolName.toLowerCase();
+    });
+    if (dup) {
+      alert("A school with this name already exists (School ID: " + dup.id + ").");
+      return;
+    }
+    
+    var schoolId = generateUniqueSchoolId(schools);
+    var newSchool = {
+      id: schoolId,
+      name: schoolName,
+      email: schoolEmail,
+      phone: schoolPhone,
+      address: schoolAddress,
+      adminName: adminName,
+      adminEmail: adminEmail,
+      adminPassword: "",
+      temporaryPassword: "",
+      mustChangePassword: true,
+      status: "Pending",
+      createdAt: new Date().toLocaleString()
+    };
+    
+    schools.push(newSchool);
+    var schoolsJson = JSON.stringify(schools);
+    localStorage.setItem("schools", schoolsJson);
+    
+    var schoolAdmins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
+    schoolAdmins.push({
+      schoolId: schoolId,
+      schoolName: schoolName,
+      fullName: adminName,
+      email: adminEmail,
+      password: "",
+      mustChangePassword: true,
+      status: "Pending",
+      createdAt: new Date().toLocaleString()
+    });
+    var adminsJson = JSON.stringify(schoolAdmins);
+    localStorage.setItem("schoolAdministrators", adminsJson);
+    
+    function showSubmittedNotice() {
+      alert(
+        "School Application Submitted (Pending)!\n\n" +
+        "School ID: " + schoolId + "\n" +
+        "Admin Email: " + adminEmail + "\n\n" +
+        "Open School Administrators to approve it, then use School ID + Email on login.html to get the generated password."
+      );
+      if (isPublic) {
+        window.location.href = "login.html";
+      } else {
+        viewSchoolAdministrators();
+      }
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc("schools").set({
+          data: schoolsJson,
+          updatedAt: new Date().toISOString()
+        }),
+        asooDb.collection("asoo_platform_data").doc("schoolAdministrators").set({
+          data: adminsJson,
+          updatedAt: new Date().toISOString()
+        })
+      ]).then(showSubmittedNotice).catch(function(err) {
+        alert("Cloud save failed: " + err.message);
+      });
+    } else {
+      showSubmittedNotice();
+    }
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
+      var list = [];
+      if (doc.exists && doc.data().data) {
+        list = JSON.parse(doc.data().data) || [];
+      }
+      commitNewSchool(list);
+    }).catch(function() {
+      commitNewSchool(getSchools());
+    });
+  } else {
+    commitNewSchool(getSchools());
+  }
+}
   
   function finishSave(schools) {
     var dup = schools.find(function(s) {
