@@ -490,13 +490,11 @@ function renderSchoolAdminCards(schools) {
           JSON.stringify(s.temporaryPassword).replace(/"/g, "&quot;") +
           ')" style="background:#003366;color:white;margin-right:6px;">📋 Copy Login Details</button>';
       }
-      if (s.status === "Pending" && typeof isSuperAdmin === "function" && isSuperAdmin()) {
+      if (s.status === "Pending") {
         html += '<button onclick="approveSchoolApplication(' + i + ')" style="background:green;color:white;margin-right:6px;">✅ Approve School</button>';
         html += '<button onclick="rejectSchoolApplication(' + i + ')" style="background:orange;color:white;margin-right:6px;">❌ Reject</button>';
       }
-      if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
-        html += '<button onclick="deleteRegisteredSchool(' + i + ')" style="background:#dc3545;color:white;">🗑 Delete School</button>';
-      }
+      html += '<button onclick="deleteRegisteredSchool(' + i + ')" style="background:#dc3545;color:white;">🗑 Delete School</button>';
       html += '</div>';
     }
   }
