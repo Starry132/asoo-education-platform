@@ -176,6 +176,20 @@
       applyDashboardRoleVisibility();
     });
   </script>
+<script>
+  (function() {
+    var origLogout = window.adminLogout;
+    window.adminLogout = function() {
+      localStorage.removeItem("loggedInSchoolAdmin");
+      localStorage.removeItem("adminLoggedIn");
+      if (typeof origLogout === "function") {
+        origLogout();
+      } else {
+        window.location.href = "admin.html";
+      }
+    };
+  })();
+</script>
 </body>
 
 </html>
