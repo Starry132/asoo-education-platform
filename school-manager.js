@@ -488,11 +488,14 @@ function renderSchoolAdminCards(schools) {
           JSON.stringify(s.id).replace(/"/g, "&quot;") + ',' +
           JSON.stringify(s.adminEmail).replace(/"/g, "&quot;") + ',' +
           JSON.stringify(s.temporaryPassword).replace(/"/g, "&quot;") +
-          ')" style="background:#003366;color:white;">📋 Copy Login Details</button>';
+          ')" style="background:#003366;color:white;margin-right:6px;">📋 Copy Login Details</button>';
       }
       if (s.status === "Pending" && typeof isSuperAdmin === "function" && isSuperAdmin()) {
-        html += '<button onclick="approveSchoolApplication(' + i + ')" style="background:green;color:white;">✅ Approve School</button> ';
-        html += '<button onclick="rejectSchoolApplication(' + i + ')" style="background:red;color:white;">❌ Reject</button>';
+        html += '<button onclick="approveSchoolApplication(' + i + ')" style="background:green;color:white;margin-right:6px;">✅ Approve School</button>';
+        html += '<button onclick="rejectSchoolApplication(' + i + ')" style="background:orange;color:white;margin-right:6px;">❌ Reject</button>';
+      }
+      if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+        html += '<button onclick="deleteRegisteredSchool(' + i + ')" style="background:#dc3545;color:white;">🗑 Delete School</button>';
       }
       html += '</div>';
     }
@@ -501,6 +504,67 @@ function renderSchoolAdminCards(schools) {
   html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
+}
+
+function deleteRegisteredSchool(index) {
+  if (typeof isSuperAdmin === "function" && !isSuperAdmin()) {
+    alert("Only the Developer Admin can delete schools.");
+    return;
+  }
+  
+  var schools = getSchools();
+  var target = schools[index];
+  if (!target) return;
+  
+  if (!confirm("Delete " + target.name + " (" + target.id + ") from the platform?")) {
+    return;
+  }
+  
+  var targetId = target.id;
+  var targetNameLow = (target.name || "").trim().toLowerCase();
+  
+  schools.splice(index, 1);
+  var schoolsJson = JSON.stringify(schools);
+  localStorage.setItem("schools", schoolsJson);
+  
+  var admins = (JSON.parse(localStorage.getItem("schoolAdministrators")) || []).filter(function(a) {
+    return a.schoolId !== targetId && (a.schoolName || "").trim().toLowerCase() !== targetNameLow;
+  });
+  var adminsJson = JSON.stringify(admins);
+  localStorage.setItem("schoolAdministrators", adminsJson);
+  
+  var inst = (JSON.parse(localStorage.getItem("institutionBank")) || []).filter(function(item) {
+    return item.schoolId !== targetId && (item.name || "").trim().toLowerCase() !== targetNameLow;
+  });
+  var instJson = JSON.stringify(inst);
+  localStorage.setItem("institutionBank", instJson);
+  
+  function finishDelete() {
+    alert("🗑 Deleted " + target.name + ".");
+    renderSchoolAdminCards(schools);
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("schools").set({
+        data: schoolsJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("schoolAdministrators").set({
+        data: adminsJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("institutionBank").set({
+        data: instJson,
+        updatedAt: new Date().toISOString()
+      })
+    ]).then(finishDelete).catch(function(err) {
+      alert("Cloud delete warning: " + err.message);
+      finishDelete();
+    });
+  } else {
+    finishDelete();
+  }
 }
 
 function viewSchoolAdministrators() {
