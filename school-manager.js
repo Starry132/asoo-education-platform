@@ -1,5 +1,5 @@
 /* =========================================
-   SCHOOL MANAGER - PART 1 (GENERATED PASSWORD)
+   SCHOOL MANAGER - PART 1 OF 3
 ========================================= */
 
 const SCHOOL_KEY = "schools";
@@ -24,27 +24,19 @@ function renderSchoolRegistrationForm(isPublic) {
   var html = '<div class="card">';
   html += '<h2>🏫 Register School</h2>';
   html += '<p style="color:#666;">No password needed now. Once approved, the platform generates your login password automatically.</p><br>';
-  
   html += '<label><b>School Name</b></label><br><br>';
   html += '<input type="text" id="schoolName" placeholder="Enter School Name"><br><br>';
-  
   html += '<label><b>School Email</b></label><br><br>';
   html += '<input type="email" id="schoolEmail" placeholder="Enter School Email"><br><br>';
-  
   html += '<label><b>School Phone</b></label><br><br>';
   html += '<input type="text" id="schoolPhone" placeholder="Enter School Phone"><br><br>';
-  
   html += '<label><b>School Address</b></label><br><br>';
   html += '<textarea id="schoolAddress" rows="3" placeholder="Enter School Address"></textarea><br><br>';
-  
   html += '<label><b>Administrator / Principal Name</b></label><br><br>';
   html += '<input type="text" id="adminName" placeholder="Enter Administrator Name"><br><br>';
-  
   html += '<label><b>Administrator Email</b></label><br><br>';
   html += '<input type="email" id="adminEmail" placeholder="Enter Administrator Email"><br><br>';
-  
   html += '<button onclick="saveSchool(' + (isPublic ? "true" : "false") + ')">💾 Submit School Application</button> ';
-  
   if (isPublic) {
     html += '<button onclick="checkSchoolStatusForm()">🔎 Check Approval & Password</button> ';
     html += '<button onclick="publicSchoolLoginForm()">🔐 School Login</button> ';
@@ -52,13 +44,9 @@ function renderSchoolRegistrationForm(isPublic) {
   } else {
     html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
   }
-  
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
-/* =========================================
-   SCHOOL MANAGER - PART 2A (GENERATED PASSWORD)
-========================================= */
 
 function makeSchoolTempPassword() {
   return "SCHPASS" + Math.floor(1000 + Math.random() * 9000);
@@ -67,7 +55,7 @@ function makeSchoolTempPassword() {
 function generateUniqueSchoolId(schools) {
   var maxNum = 0;
   for (var i = 0; i < schools.length; i++) {
-    var m = String(schools[i].id || "").match(/^SCH(\d+)/i);
+    var m = String((schools[i] && schools[i].id) || "").match(/^SCH(\d+)/i);
     if (m) {
       var n = parseInt(m[1], 10);
       if (n > maxNum) maxNum = n;
@@ -77,6 +65,9 @@ function generateUniqueSchoolId(schools) {
   var suffix = String(Math.floor(100 + Math.random() * 900));
   return "SCH" + nextSeq + "-" + suffix;
 }
+/* =========================================
+   SCHOOL MANAGER - PART 2 OF 3
+========================================= */
 
 function saveSchool(isPublic) {
   var schoolName = document.getElementById("schoolName").value.trim();
@@ -181,99 +172,7 @@ function saveSchool(isPublic) {
     commitNewSchool(getSchools());
   }
 }
-  
-  function finishSave(schools) {
-    var dup = schools.find(function(s) {
-      return (s.name || "").trim().toLowerCase() === schoolName.toLowerCase();
-    });
-    if (dup) {
-      alert("⚠ A school with this name already exists.");
-      return;
-    }
-    
-    var schoolId = generateUniqueSchoolId(schools);
-    var initialStatus = isPublic ? "Pending" : "Approved";
-    var generatedPass = isPublic ? "" : makeSchoolTempPassword();
-    
-    var newSchool = {
-      id: schoolId,
-      name: schoolName,
-      email: schoolEmail,
-      phone: schoolPhone,
-      address: schoolAddress,
-      adminName: adminName,
-      adminEmail: adminEmail,
-      adminPassword: generatedPass,
-      temporaryPassword: generatedPass,
-      mustChangePassword: true,
-      status: initialStatus,
-      createdAt: new Date().toLocaleString()
-    };
-    
-    schools.push(newSchool);
-    var schoolsJson = JSON.stringify(schools);
-    saveSchools(schools);
-    
-    var schoolAdmins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
-    schoolAdmins.push({
-      schoolId: schoolId,
-      schoolName: schoolName,
-      fullName: adminName,
-      email: adminEmail,
-      password: generatedPass,
-      mustChangePassword: true,
-      status: initialStatus,
-      createdAt: new Date().toLocaleString()
-    });
-    localStorage.setItem("schoolAdministrators", JSON.stringify(schoolAdmins));
-    
-    function afterCloudUpload() {
-      if (!isPublic) {
-        activateApprovedSchoolRecords(newSchool);
-        alert(
-          "🏫 School Approved!\n\n" +
-          "School ID: " + schoolId + "\n" +
-          "Login Email: " + adminEmail + "\n" +
-          "Generated Password: " + generatedPass
-        );
-        registerSchool();
-      } else {
-        alert(
-          "✅ School Application Saved to Cloud!\n\n" +
-          "Your School ID is: " + schoolId + "\n" +
-          "Use 'Check School Approval & Password' on login.html once approved."
-        );
-        window.location.href = "login.html";
-      }
-    }
-    
-    if (typeof asooDb !== "undefined" && asooDb) {
-      asooDb.collection("asoo_platform_data").doc("schools").set({
-        data: schoolsJson,
-        updatedAt: new Date().toISOString()
-      }).then(afterCloudUpload).catch(function(err) {
-        alert("Cloud save failed: " + err.message);
-      });
-    } else {
-      alert("⚠ Firebase did not load on this page. Check firebase-sync.js line 8.");
-      afterCloudUpload();
-    }
-  }
-  
-  if (typeof asooDb !== "undefined" && asooDb) {
-    asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
-      var cloudList = [];
-      if (doc.exists && doc.data().data) {
-        cloudList = JSON.parse(doc.data().data) || [];
-      }
-      finishSave(cloudList);
-    }).catch(function() {
-      finishSave(getSchools());
-    });
-  } else {
-    finishSave(getSchools());
-  }
-}
+
 function activateApprovedSchoolRecords(school) {
   var institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
   var hasInst = institutions.find(function(i) {
@@ -311,16 +210,12 @@ function activateApprovedSchoolRecords(school) {
     localStorage.setItem("institutionProfiles", JSON.stringify(profiles));
   }
 }
-/* =========================================
-   SCHOOL MANAGER - PART 2B (APPROVAL & LOOKUP)
-========================================= */
 
 function approveSchoolApplication(index) {
   if (typeof isSuperAdmin === "function" && !isSuperAdmin()) {
-    alert("🔒 Only the Developer Admin can approve school applications.");
+    alert("Only the Developer Admin can approve school applications.");
     return;
   }
-  
   var schools = getSchools();
   var school = schools[index];
   if (!school) return;
@@ -344,7 +239,7 @@ function approveSchoolApplication(index) {
   
   activateApprovedSchoolRecords(school);
   alert(
-    "✅ " + school.name + " Approved!\n\n" +
+    school.name + " Approved!\n\n" +
     "School ID: " + school.id + "\n" +
     "Login Email: " + school.adminEmail + "\n" +
     "Generated Password: " + generatedPass
@@ -354,10 +249,9 @@ function approveSchoolApplication(index) {
 
 function rejectSchoolApplication(index) {
   if (typeof isSuperAdmin === "function" && !isSuperAdmin()) {
-    alert("🔒 Only the Developer Admin can reject school applications.");
+    alert("Only the Developer Admin can reject school applications.");
     return;
   }
-  
   var schools = getSchools();
   var school = schools[index];
   if (!school) return;
@@ -371,16 +265,19 @@ function rejectSchoolApplication(index) {
   });
   localStorage.setItem("schoolAdministrators", JSON.stringify(admins));
   
-  alert("❌ " + school.name + " application rejected.");
+  alert(school.name + " application rejected.");
   viewSchoolAdministrators();
 }
+/* =========================================
+   SCHOOL MANAGER - PART 3A
+========================================= */
 
 function checkSchoolStatusForm() {
   var html = '<div class="card">';
   html += '<h2>🔎 Check School Approval & Password</h2>';
   html += '<p style="color:#666;">Enter your School ID and Administrator Email to pick up your generated login password.</p><br>';
   html += '<label><b>School ID</b></label><br><br>';
-  html += '<input type="text" id="chkSchoolId" placeholder="e.g. SCH001" style="text-transform:uppercase;"><br><br>';
+  html += '<input type="text" id="chkSchoolId" placeholder="e.g. SCH001-482" style="text-transform:uppercase;"><br><br>';
   html += '<label><b>Administrator Email</b></label><br><br>';
   html += '<input type="email" id="chkSchoolEmail" placeholder="Enter Administrator Email"><br><br>';
   html += '<button onclick="runSchoolStatusCheck()">🔎 Check Status</button> ';
@@ -437,14 +334,11 @@ function runSchoolStatusCheck() {
     '<button onclick="publicSchoolLoginForm()" style="background:#3949ab;color:white;">🔐 Go to School Admin Login</button>' +
     '</div>';
 }
-/* =========================================
-   SCHOOL MANAGER - PART 2C (LOGIN & PASSWORD CHANGE)
-========================================= */
 
 function publicSchoolLoginForm() {
   var html = '<div class="card">';
   html += '<h2>🔐 School Administrator Login</h2>';
-  html += '<p style="color:#666;">Sign in with your Administrator Email and platform-generated password (or your updated password).</p><br>';
+  html += '<p style="color:#666;">Sign in with your Administrator Email and generated password (or your updated password).</p><br>';
   html += '<label><b>Administrator Email</b></label><br><br>';
   html += '<input type="email" id="schoolAdminLoginEmail" placeholder="Enter Administrator Email"><br><br>';
   html += '<label><b>Password</b></label><br><br>';
@@ -456,13 +350,15 @@ function publicSchoolLoginForm() {
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
+/* =========================================
+   SCHOOL MANAGER - PART 3B
+========================================= */
 
 function loginSchoolAdmin() {
   var email = document.getElementById("schoolAdminLoginEmail").value.trim().toLowerCase();
   var password = document.getElementById("schoolAdminLoginPassword").value.trim();
-  
   if (!email || !password) {
-    alert("⚠ Please enter your email and password.");
+    alert("Please enter your email and password.");
     return;
   }
   
@@ -476,17 +372,17 @@ function loginSchoolAdmin() {
   });
   
   if (idx === -1) {
-    alert("❌ Invalid School Administrator Email or Password.");
+    alert("Invalid School Administrator Email or Password.");
     return;
   }
   
   var matched = schools[idx];
   if (matched.status === "Pending") {
-    alert("⏳ Your school application (" + matched.name + ") is still awaiting Developer Admin approval.");
+    alert("Your school application (" + matched.name + ") is still awaiting Developer Admin approval.");
     return;
   }
   if (matched.status === "Rejected") {
-    alert("❌ Your school application (" + matched.name + ") was not approved.");
+    alert("Your school application (" + matched.name + ") was not approved.");
     return;
   }
   
@@ -510,13 +406,12 @@ function loginSchoolAdmin() {
 function saveChangedSchoolPassword(index) {
   var p1 = document.getElementById("newSchoolAdminPass").value.trim();
   var p2 = document.getElementById("confirmSchoolAdminPass").value.trim();
-  
   if (p1.length < 6) {
-    alert("⚠ Password must be at least 6 characters.");
+    alert("Password must be at least 6 characters.");
     return;
   }
   if (p1 !== p2) {
-    alert("⚠ Passwords do not match.");
+    alert("Passwords do not match.");
     return;
   }
   
@@ -554,17 +449,10 @@ function completeSchoolAdminSignIn(school) {
 }
 
 function copyAsooCredentials(title, idLabel, idValue, emailValue, tempPass) {
-  var lines = [
-    title,
-    idLabel + ": " + idValue,
-    "Email: " + emailValue,
-    "Generated Password: " + tempPass
-  ];
-  var text = lines.join("\n");
-  
+  var text = [title, idLabel + ": " + idValue, "Email: " + emailValue, "Generated Password: " + tempPass].join("\n");
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function() {
-      alert("📋 Copied!\n\n" + text);
+      alert("Copied!\n\n" + text);
     }).catch(function() {
       prompt("Copy these login details:", text);
     });
@@ -572,6 +460,9 @@ function copyAsooCredentials(title, idLabel, idValue, emailValue, tempPass) {
     prompt("Copy these login details:", text);
   }
 }
+/* =========================================
+   SCHOOL MANAGER - PART 3C
+========================================= */
 
 function renderSchoolAdminCards(schools) {
   var html = '<div class="card">';
@@ -614,7 +505,6 @@ function renderSchoolAdminCards(schools) {
 
 function viewSchoolAdministrators() {
   var localList = getSchools();
-  
   if (typeof asooDb !== "undefined" && asooDb) {
     asooDb.collection("asoo_platform_data").doc("schools").get().then(function(doc) {
       var cloudList = [];
@@ -625,8 +515,6 @@ function viewSchoolAdministrators() {
           cloudList = [];
         }
       }
-      
-      // Merge cloud + local by school name so no registration is lost
       var merged = cloudList.slice();
       localList.forEach(function(loc) {
         var exists = merged.some(function(c) {
@@ -634,7 +522,6 @@ function viewSchoolAdministrators() {
         });
         if (!exists) merged.push(loc);
       });
-      
       var seen = {};
       var repaired = false;
       for (var i = 0; i < merged.length; i++) {
@@ -644,7 +531,6 @@ function viewSchoolAdministrators() {
         }
         seen[merged[i].id] = true;
       }
-      
       localStorage.setItem("schools", JSON.stringify(merged));
       if (repaired || merged.length > cloudList.length) {
         saveSchools(merged);
@@ -655,13 +541,9 @@ function viewSchoolAdministrators() {
       renderSchoolAdminCards(localList);
     });
   } else {
-    alert("Firebase (asooDb) is not loaded on admin-dashboard.html.");
     renderSchoolAdminCards(localList);
   }
 }
-/* =========================================
-   STUDENT APPROVAL & PASSWORD PICKUP SCREEN
-========================================= */
 
 function checkStudentStatusForm() {
   var html = '<div class="card">';
