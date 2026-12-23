@@ -75,28 +75,26 @@ function createOffice() {
    LOAD SCHOOL DROPDOWN
 ========================================= */
 
+function officeSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+}
+
 function loadOfficeSchoolDropdown() {
-  
   var select = document.getElementById("officeSchool");
-  
   if (!select) return;
   
-  var institutions = getSchools();
-  
-  select.innerHTML =
-    '<option value="">Select School</option>';
-  
-  for (var i = 0; i < institutions.length; i++) {
-    
-    select.innerHTML +=
-      '<option value="' +
-      institutions[i].name +
-      '">' +
-      institutions[i].name +
-      '</option>';
-    
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (mySchool) {
+    select.innerHTML = '<option value="' + mySchool + '" selected>' + mySchool + '</option>';
+    return;
   }
   
+  var institutions = getSchools().filter(function(s) { return s.status === "Approved"; });
+  select.innerHTML = '<option value="">Select School</option>';
+  for (var i = 0; i < institutions.length; i++) {
+    select.innerHTML +=
+      '<option value="' + institutions[i].name + '">' + institutions[i].name + '</option>';
+  }
 }
 
 /* =========================================
@@ -164,49 +162,34 @@ function saveOffice() {
 ========================================= */
 
 function viewOffices() {
+  var allOffices = getOffices();
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  var offices = mySchool ?
+    allOffices.filter(function(o) { return officeSameSchool(o.schoolName || o.school || o.institution, mySchool); }) :
+    allOffices;
   
-  var offices = getOffices();
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>🏢 Office Bank</h2><br>';
+  var html = '<div class="card">';
+  html += '<h2>🏢 Office Bank (Your School Only)</h2><br>';
   
   if (offices.length === 0) {
-    
-    html += "<p>No Office Created Yet.</p>";
-    
+    html += "<p>No Office Created Yet for your school.</p>";
   } else {
-    
     for (var i = 0; i < offices.length; i++) {
-      
+      var realIndex = allOffices.indexOf(offices[i]);
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      
       html += "<h3>🏫 " + offices[i].schoolName + "</h3>";
-      
       html += "<p><b>Office ID:</b> " + offices[i].officeId + "</p>";
-      
       html += "<p><b>Office:</b> " + offices[i].officeName + "</p>";
-      
-      html += '<button onclick="editOffice(' + i + ')">✏ Edit</button> ';
-
-html += '<button onclick="deleteOffice(' + i + ')">🗑 Delete</button> ';
-
-html += '<button onclick="officePermissions(' + i + ')">🔐 Permissions</button>';
-      
+      html += '<button onclick="editOffice(' + realIndex + ')">✏ Edit</button> ';
+      html += '<button onclick="deleteOffice(' + realIndex + ')">🗑 Delete</button> ';
+      html += '<button onclick="officePermissions(' + realIndex + ')">🔐 Permissions</button>';
       html += "</div>";
-      
     }
-    
   }
   
   html += '<button onclick="officeManager()">⬅ Back</button>';
-  
   html += "</div>";
-  
   document.getElementById("app").innerHTML = html;
-  
 }
 
 /* =========================================

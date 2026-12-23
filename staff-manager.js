@@ -2653,3 +2653,244 @@ function staffAddCourse() {
   }
   
 }
+/* =========================================
+   STAFF MANAGER - SCHOOL ISOLATION OVERRIDES
+========================================= */
+
+function saveStaffBank(bank) {
+  staffSaveBank(bank);
+}
+
+function stfMatchSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+}
+
+function getScopedStaffRecords() {
+  let all = getStaffBank();
+  let loggedStaff = typeof getLoggedInStaff === "function" ? getLoggedInStaff() : null;
+  let mySchool = (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "") ||
+    (loggedStaff && loggedStaff.school ? loggedStaff.school : "");
+  if (!mySchool) return all;
+  return all.filter(function(s) {
+    return stfMatchSchool(s.school || s.institution, mySchool);
+  });
+}
+
+function loadStaffInstitutionDropdown() {
+  let schoolSel = document.getElementById("staffSchool");
+  if (!schoolSel) return;
+  
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (mySchool) {
+    schoolSel.innerHTML = '<option value="' + mySchool + '" selected>' + mySchool + '</option>';
+    loadStaffOfficeDropdown();
+    return;
+  }
+  
+  let institutions = (typeof getSchools === "function" ? getSchools() : []).filter(function(s) {
+    return s.status === "Approved";
+  });
+  schoolSel.innerHTML = '<option value="">Select School</option>';
+  for (let i = 0; i < institutions.length; i++) {
+    let schoolName = institutions[i].schoolName || institutions[i].name;
+    schoolSel.innerHTML += '<option value="' + schoolName + '">' + schoolName + '</option>';
+  }
+}
+
+function loadStaffOfficeDropdown() {
+  let schoolEl = document.getElementById("staffSchool");
+  let officeEl = document.getElementById("staffOffice");
+  if (!schoolEl || !officeEl) return;
+  
+  let school = schoolEl.value;
+  officeEl.innerHTML = '<option value="">Select Office</option>';
+  let offices = JSON.parse(localStorage.getItem("officeBank")) || [];
+  
+  for (let i = 0; i < offices.length; i++) {
+    if (stfMatchSchool(offices[i].schoolName || offices[i].school, school)) {
+      officeEl.innerHTML +=
+        '<option value="' + offices[i].officeName + '">' + offices[i].officeName + '</option>';
+    }
+  }
+}
+
+function viewStaff() {
+  let all = getStaffBank();
+  let scoped = getScopedStaffRecords();
+  let html = '<div class="card"><h2>👥 Registered Staff (Your School Only)</h2><br>';
+  html += '<input type="text" id="staffSearch" placeholder="🔍 Search Staff..." onkeyup="filterStaff()"><br><br>';
+  
+  if (scoped.length === 0) {
+    html += '<p>No Staff Registered for your school.</p>';
+  } else {
+    for (let i = 0; i < scoped.length; i++) {
+      let st = scoped[i];
+      let realIndex = all.indexOf(st);
+      html += '<div class="staff-card" style="border:1px solid #ddd;padding:15px;border-radius:12px;margin-bottom:20px;">';
+      html += '<h3>' + st.fullName + '</h3>';
+      html += '<p><b>Staff ID:</b> ' + st.staffId + '</p>';
+      html += '<p><b>School:</b> ' + st.school + '</p>';
+      html += '<p><b>Office:</b> ' + st.office + '</p>';
+      html += '<p><b>Email:</b> ' + st.email + '</p>';
+      html += '<p><b>Phone:</b> ' + st.phone + '</p>';
+      html += '<p><b>Status:</b> ' + st.employmentStatus + '</p>';
+      html += '<button onclick="editStaff(' + realIndex + ')">✏ Edit</button> ';
+      html += '<button onclick="deleteStaff(' + realIndex + ')">🗑 Delete</button>';
+      html += '</div>';
+    }
+  }
+  
+  html += '<button onclick="staffManager()">⬅ Back</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function staffIdCards() {
+  let all = getStaffBank();
+  let scoped = getScopedStaffRecords();
+  let html = '<div class="card"><h2>🪪 Staff ID Cards (Your School Only)</h2><br>';
+  
+  if (scoped.length === 0) {
+    html += "<p>No Staff Registered for your school.</p>";
+  } else {
+    for (let i = 0; i < scoped.length; i++) {
+      let st = scoped[i];
+      let realIndex = all.indexOf(st);
+      html += '<div style="border:1px solid #ccc;padding:15px;border-radius:12px;margin-bottom:20px;">';
+      html += "<h3>" + st.fullName + "</h3>";
+      html += "<p><b>Staff ID:</b> " + st.staffId + "</p>";
+      html += "<p><b>School:</b> " + st.school + "</p>";
+      html += "<p><b>Office:</b> " + st.office + "</p>";
+      html += '<button onclick="generateStaffID(' + realIndex + ')">🪪 Generate ID Card</button>';
+      html += "</div>";
+    }
+  }
+  
+  html += '<button onclick="staffManager()">⬅ Back</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function staffDocuments() {
+  let all = getStaffBank();
+  let scoped = getScopedStaffRecords();
+  let html = '<div class="card"><h2>📂 Staff Documents (Your School Only)</h2><br>';
+  
+  if (scoped.length === 0) {
+    html += "<p>No Staff Registered for your school.</p>";
+  } else {
+    for (let i = 0; i < scoped.length; i++) {
+      let st = scoped[i];
+      let realIndex = all.indexOf(st);
+      html += '<div style="border:1px solid #ddd;padding:15px;border-radius:10px;margin-bottom:20px;">';
+      html += "<h3>" + st.fullName + "</h3>";
+      html += "<p><b>Staff ID:</b> " + st.staffId + "</p>";
+      html += '<button onclick="manageStaffDocuments(' + realIndex + ')">📂 Manage Documents</button>';
+      html += '</div>';
+    }
+  }
+  
+  html += '<button onclick="staffManager()">⬅ Back</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function staffPermissions() {
+  let all = getStaffBank();
+  let scoped = getScopedStaffRecords();
+  let html = '<div class="card"><h2>🔐 Staff Permissions (Your School Only)</h2><br>';
+  
+  if (scoped.length === 0) {
+    html += "<p>No Staff Registered for your school.</p>";
+  } else {
+    for (let i = 0; i < scoped.length; i++) {
+      let st = scoped[i];
+      let realIndex = all.indexOf(st);
+      html += '<div style="border:1px solid #ddd;padding:15px;border-radius:12px;margin-bottom:20px;">';
+      html += "<h3>" + st.fullName + "</h3>";
+      html += "<p><b>Office:</b> " + st.office + "</p>";
+      html += '<button onclick="managePermission(' + realIndex + ')">⚙ Manage Permission</button>';
+      html += '</div>';
+    }
+  }
+  
+  html += '<button onclick="staffManager()">⬅ Back</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function staffStatistics() {
+  let scoped = getScopedStaffRecords();
+  let total = scoped.length;
+  let active = 0;
+  let suspended = 0;
+  let retired = 0;
+  
+  for (let i = 0; i < scoped.length; i++) {
+    if (scoped[i].employmentStatus === "Active") active++;
+    else if (scoped[i].employmentStatus === "Suspended") suspended++;
+    else if (scoped[i].employmentStatus === "Retired") retired++;
+  }
+  
+  let html = '<div class="card"><h2>📊 Staff Statistics (Your School Only)</h2><br>';
+  html += '<div class="stat-box"><h3>Total Staff</h3><h1>' + total + '</h1></div><br>';
+  html += '<div class="stat-box"><h3>Active Staff</h3><h1>' + active + '</h1></div><br>';
+  html += '<div class="stat-box"><h3>Suspended Staff</h3><h1>' + suspended + '</h1></div><br>';
+  html += '<div class="stat-box"><h3>Retired Staff</h3><h1>' + retired + '</h1></div><br>';
+  html += '<button onclick="staffManager()">⬅ Back</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function loadDepartmentDropdown(selectId) {
+  let dropdown = document.getElementById(selectId);
+  if (!dropdown) return;
+  
+  let staff = getLoggedInStaff();
+  let mySchool = (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "") ||
+    (staff && staff.school ? staff.school : "");
+  
+  let departments = JSON.parse(localStorage.getItem("departmentBank")) || [];
+  dropdown.innerHTML = '<option value="">Select Department</option>';
+  
+  for (let i = 0; i < departments.length; i++) {
+    let dSchool = departments[i].institution || departments[i].school || "";
+    if (!mySchool || stfMatchSchool(dSchool, mySchool)) {
+      let dName = departments[i].name || departments[i].departmentName || "";
+      if (dName) {
+        dropdown.innerHTML += '<option value="' + dName + '">' + dName + '</option>';
+      }
+    }
+  }
+}
+
+function viewApplicants() {
+  let staff = getLoggedInStaff();
+  let mySchool = (staff && staff.school) || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "");
+  let allApplicants = getApplicantBank();
+  let scoped = mySchool ?
+    allApplicants.filter(function(a) { return stfMatchSchool(a.school || a.institution, mySchool); }) :
+    allApplicants;
+  
+  let html = '<div class="card"><h2>👥 Applicants (' + (mySchool || "All") + ')</h2><br>';
+  html += '<input type="text" id="applicantSearch" placeholder="🔍 Search Applicant..." onkeyup="filterApplicants()"><br><br>';
+  
+  if (scoped.length === 0) {
+    html += "<p>No Applicant Registered for your school.</p>";
+  } else {
+    for (let i = 0; i < scoped.length; i++) {
+      let app = scoped[i];
+      let realIndex = allApplicants.indexOf(app);
+      html += '<div class="applicant-card" style="border:1px solid #ddd;padding:15px;border-radius:12px;margin-bottom:20px;">';
+      html += "<h3>" + app.fullName + "</h3>";
+      html += "<p><b>Applicant ID:</b> " + app.applicantId + "</p>";
+      html += "<p><b>Department:</b> " + app.department + "</p>";
+      html += "<p><b>Programme:</b> " + app.programme + "</p>";
+      html += "<p><b>Status:</b> " + app.status + "</p><br>";
+      html += '<button onclick="approveApplicant(' + realIndex + ')">✅ Approve</button> ';
+      html += '<button onclick="rejectApplicant(' + realIndex + ')">❌ Reject</button> ';
+      html += '<button onclick="viewApplicantProfile(' + realIndex + ')">👁 View</button> ';
+      html += '<button onclick="viewApplicantDocuments(' + realIndex + ')">📂 Documents</button> ';
+      html += '<button onclick="verifyApplicantDocuments(' + realIndex + ')">✅ Verify Docs</button>';
+      html += "</div>";
+    }
+  }
+  
+  html += '<button onclick="admissionManager()">⬅ Back</button></div>';
+  document.getElementById("officeContent").innerHTML = html;
+}
