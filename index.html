@@ -301,12 +301,69 @@ function saveChangedStudentPassword() {
   location.reload();
 }
 
+function fixStudentPortalCardFields() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  let instEl = document.getElementById("profileInstitution");
+  let lvlEl = document.getElementById("profileLevel");
+  let nameEl = document.getElementById("profileName");
+  let deptEl = document.getElementById("profileDepartment");
+  
+  if (nameEl && student.fullName) nameEl.textContent = student.fullName;
+  if (instEl) instEl.textContent = student.institution || student.school || "Not Set";
+  if (deptEl) deptEl.textContent = student.department || "General";
+  if (lvlEl) lvlEl.textContent = student.level || "100 Level";
+}
+
+function viewResults() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  let all = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  let myEmail = (student.email || "").trim().toLowerCase();
+  let myName = (student.fullName || "").trim().toLowerCase();
+  let mySchool = (student.institution || student.school || "").trim().toLowerCase();
+  
+  let mine = all.filter(function(r) {
+    let rSchool = (r.institution || r.school || "").trim().toLowerCase();
+    if (mySchool && rSchool && rSchool !== mySchool) return false;
+    return (myEmail && (r.studentEmail || "").trim().toLowerCase() === myEmail) ||
+      (myName && (r.student || "").trim().toLowerCase() === myName);
+  });
+  
+  let html = '<div class="card"><h2>📊 My CBT Results</h2>';
+  if (mine.length === 0) {
+    html += '<p>No CBT results recorded yet.</p>';
+  } else {
+    for (let i = mine.length - 1; i >= 0; i--) {
+      let r = mine[i];
+      let badge = r.approved ?
+        '<span style="color:green;font-weight:bold;">✅ Ratified / Approved</span>' :
+        (r.status === "Declined" ?
+          '<span style="color:#dc3545;font-weight:bold;">❌ Declined / Rejected</span>' :
+          '<span style="color:#b45309;font-weight:bold;">🟡 Pending Office Ratification</span>');
+      
+      html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
+      html += '<p><b>Course:</b> ' + (r.course || "General") + '</p>';
+      html += '<p><b>Score:</b> ' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</p>';
+      html += '<p><b>Date:</b> ' + (r.date || "N/A") + '</p>';
+      html += '<p><b>Official Status:</b> ' + badge + '</p>';
+      if (r.status === "Declined" && r.declineReason) {
+        html += '<p style="color:#dc3545;"><small><b>Reason:</b> ' + r.declineReason + '</small></p>';
+      }
+      html += '</div>';
+    }
+  }
+  html += '<button onclick="location.reload()">🏠 Dashboard</button></div>';
+  document.getElementById("app").innerHTML = html;
+}
+
   window.addEventListener("load", function() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(function() {});
   }
   if (enforceStudentFirstPasswordChange()) return;
   loadStudentSchoolMemos();
+  fixStudentPortalCardFields();
   updateStudentPremiumBadges();
 });
 </script>

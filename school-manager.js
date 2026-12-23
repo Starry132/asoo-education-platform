@@ -225,7 +225,8 @@ function approveSchoolApplication(index) {
   school.adminPassword = generatedPass;
   school.temporaryPassword = generatedPass;
   school.mustChangePassword = true;
-  saveSchools(schools);
+  var schoolsJson = JSON.stringify(schools);
+  localStorage.setItem("schools", schoolsJson);
   
   var admins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
   admins.forEach(function(a) {
@@ -235,16 +236,37 @@ function approveSchoolApplication(index) {
       a.mustChangePassword = true;
     }
   });
-  localStorage.setItem("schoolAdministrators", JSON.stringify(admins));
+  var adminsJson = JSON.stringify(admins);
+  localStorage.setItem("schoolAdministrators", adminsJson);
   
   activateApprovedSchoolRecords(school);
-  alert(
-    school.name + " Approved!\n\n" +
-    "School ID: " + school.id + "\n" +
-    "Login Email: " + school.adminEmail + "\n" +
-    "Generated Password: " + generatedPass
-  );
-  viewSchoolAdministrators();
+  
+  function done() {
+    alert(
+      school.name + " Approved!\n\n" +
+      "School ID: " + school.id + "\n" +
+      "Login Email: " + school.adminEmail + "\n" +
+      "Generated Password: " + generatedPass
+    );
+    viewSchoolAdministrators();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("schools").set({
+        data: schoolsJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("schoolAdministrators").set({
+        data: adminsJson,
+        updatedAt: new Date().toISOString()
+      })
+    ]).then(done).catch(function() {
+      done();
+    });
+  } else {
+    done();
+  }
 }
 
 function rejectSchoolApplication(index) {
@@ -422,18 +444,40 @@ function saveChangedSchoolPassword(index) {
   school.adminPassword = p1;
   school.temporaryPassword = "";
   school.mustChangePassword = false;
-  saveSchools(schools);
+  var schoolsJson = JSON.stringify(schools);
+  localStorage.setItem("schools", schoolsJson);
   
   var admins = JSON.parse(localStorage.getItem("schoolAdministrators")) || [];
   admins.forEach(function(a) {
-    if (a.schoolId === school.id) {
+    if (a.schoolId === school.id || (a.email || "").toLowerCase() === (school.adminEmail || "").toLowerCase()) {
       a.password = p1;
       a.mustChangePassword = false;
     }
   });
-  localStorage.setItem("schoolAdministrators", JSON.stringify(admins));
+  var adminsJson = JSON.stringify(admins);
+  localStorage.setItem("schoolAdministrators", adminsJson);
   
-  completeSchoolAdminSignIn(school);
+  function proceed() {
+    alert("✅ New private password saved! You can now sign in with it anytime.");
+    completeSchoolAdminSignIn(school);
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("schools").set({
+        data: schoolsJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("schoolAdministrators").set({
+        data: adminsJson,
+        updatedAt: new Date().toISOString()
+      })
+    ]).then(proceed).catch(function() {
+      proceed();
+    });
+  } else {
+    proceed();
+  }
 }
 
 function completeSchoolAdminSignIn(school) {
