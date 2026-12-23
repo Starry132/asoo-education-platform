@@ -346,24 +346,16 @@ function generatePremiumPins() {
    PREMIUM & PAYMENT RECEIVING MANAGER - PART 2B
 ========================================= */
 
-function studentPremiumPortal() {
-  let student = JSON.parse(localStorage.getItem("loggedInStudent"));
-  if (!student) {
-    alert("Please login first.");
-    window.location.href = "student-login.html";
-    return;
-  }
-
-  let data = getPremiumData();
+function renderStudentPremiumView(student, data) {
   let op = data.ownerPayment || {};
   let active = isStudentPremium(student);
   let schoolName = student.institution || student.school || "";
   let schoolIsPro = isSchoolPremium(schoolName);
-
+  
   let html = '<div class="card">';
   html += '<h2>⭐ My Premium & VIP Access</h2>';
   html += '<p><b>Student:</b> ' + student.fullName + ' • <b>Institution:</b> ' + schoolName + '</p><hr>';
-
+  
   if (active) {
     html += '<div style="background:#d4edda;color:#155724;padding:18px;border-radius:10px;border:2px solid #28a745;margin-bottom:15px;">';
     html += '<h3 style="margin-top:0;">🎉 Premium VIP Access Active!</h3>';
@@ -379,21 +371,21 @@ function studentPremiumPortal() {
     html += '<p><b>Student VIP Fee:</b> ' + (op.studentPrice || "NGN 2,000 / Term") + '</p>';
     html += '<p><b>School Subscription Fee:</b> ' + (op.schoolPrice || "NGN 15,000 / Term") + '</p>';
     html += '</div>';
-
+    
     html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:15px;">';
     html += '<h3 style="margin-top:0;color:#003366;">🏦 Option A: Pay via Bank Transfer</h3>';
     if (op.bankName && op.accountNumber) {
       html += '<p><b>Bank Name:</b> ' + op.bankName + '</p>';
       html += '<p><b>Account Number:</b> <span style="font-size:18px;font-weight:bold;color:#003366;">' + op.accountNumber + '</span></p>';
-      html += '<p><b>Account Name:</b> ' + op.accountName + '</p>';
+      html += '<p><b>Account Name:</b> ' + (op.accountName || "") + '</p>';
     } else {
-      html += '<p style="color:#666;">Contact the platform administrator for payment account details.</p>';
+      html += '<p style="color:#666;">Platform receiving bank account is not set yet. Ask the Developer Admin to save it under Premium Plans.</p>';
     }
-
+    
     if (op.paystackLink) {
       html += '<br><a href="' + op.paystackLink + '" target="_blank" style="display:inline-block;background:#0ba4db;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">💳 Pay Online Now (Card / Transfer)</a><br>';
     }
-
+    
     html += '<hr><h4>📤 Submit Payment Proof After Transfer</h4>';
     html += '<label><b>Payment Type</b></label><br>';
     html += '<select id="premPayType">';
@@ -404,17 +396,39 @@ function studentPremiumPortal() {
     html += '<input type="text" id="premPayRef" placeholder="Transaction Reference / Receipt No"><br><br>';
     html += '<button onclick="submitPremiumPaymentProof()" style="background:#003366;color:white;">✅ Submit Payment for Activation</button>';
     html += '</div>';
-
+    
     html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:15px;border-radius:10px;margin-bottom:15px;">';
     html += '<h3 style="margin-top:0;">🔑 Option B: Already Have a Premium PIN?</h3>';
     html += '<input type="text" id="studentPinInput" placeholder="e.g. PREM-123456" style="text-transform:uppercase;"><br><br>';
     html += '<button onclick="activateStudentPremiumPin()" style="background:#28a745;color:white;">⭐ Activate PIN Now</button>';
     html += '</div>';
   }
-
+  
   html += '<button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
+}
+
+function studentPremiumPortal() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent"));
+  if (!student) {
+    alert("Please login first.");
+    window.location.href = "student-login.html";
+    return;
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("premiumBank").get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem(PREMIUM_KEY, doc.data().data);
+      }
+      renderStudentPremiumView(student, getPremiumData());
+    }).catch(function() {
+      renderStudentPremiumView(student, getPremiumData());
+    });
+  } else {
+    renderStudentPremiumView(student, getPremiumData());
+  }
 }
 
 function submitPremiumPaymentProof() {

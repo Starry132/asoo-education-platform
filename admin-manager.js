@@ -1,442 +1,147 @@
 /* =========================================
-   ADMIN MANAGER
-   Version 1.0
-========================================= */
-
-/* =========================================
-   ADMIN LOGIN
+   ADMIN MANAGER - PART 1 (DEDUPLICATED & ISOLATED)
 ========================================= */
 
 function adminLogin() {
-  
-  const username =
-    document.getElementById("adminUsername").value.trim();
-  
-  const password =
-    document.getElementById("adminPassword").value;
+  const username = document.getElementById("adminUsername").value.trim();
+  const password = document.getElementById("adminPassword").value;
   
   if (username === "" || password === "") {
-    
     alert("Please enter your username and password.");
-    
     return;
-    
   }
   
-  if (
-    username === "Starry1" &&
-    password === "Starry@13246"
-  ) {
-    
+  if (username === "Starry1" && password === "Starry@13246") {
+    localStorage.removeItem("loggedInSchoolAdmin");
     localStorage.setItem("adminLoggedIn", "true");
-    
     alert("Admin Login Successful");
-    
     window.location.href = "admin-dashboard.html";
-    
   } else {
-    
     alert("Invalid Username or Password");
-    
   }
-  
 }
-
-/* =========================================
-   ADMIN LOGOUT
-========================================= */
 
 function adminLogout() {
-  
+  localStorage.removeItem("loggedInSchoolAdmin");
   localStorage.removeItem("adminLoggedIn");
-  
   alert("✅ Admin Logged Out Successfully.");
-  
   window.location.href = "login.html";
-  
 }
-/* =========================================
-   CHECK ADMIN LOGIN
-========================================= */
 
 function checkAdminLogin() {
-  
-  if (
-    localStorage.getItem("adminLoggedIn") !== "true"
-  ) {
-    
+  if (localStorage.getItem("adminLoggedIn") !== "true") {
     window.location.href = "admin.html";
-    
   }
-  
 }
-
-/* =========================================
-   STUDENT MANAGEMENT
-========================================= */
 
 function viewStudents() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    document.getElementById("app").innerHTML =
+      '<div class="card"><h2>🔒 Private School Data</h2>' +
+      '<p>Individual student records belong privately to each school.</p>' +
+      '<button onclick="location.reload()">⬅ Dashboard</button></div>';
+    return;
+  }
   
-  let students =
-    JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let students = typeof filterByActiveSchool === "function" ?
+    filterByActiveSchool(allStudents, "studentAccounts") :
+    allStudents;
   
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>👥 Registered Students</h2>';
+  let html = '<div class="card">';
+  html += '<h2>👥 Registered Students (Your School Only)</h2>';
   
   if (students.length === 0) {
-    
-    html += "<p>No students registered yet.</p>";
-    
+    html += "<p>No students registered for your school yet.</p>";
   } else {
-    
     for (let i = 0; i < students.length; i++) {
-      
-      html +=
-        '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      
-      html +=
-        "<p><b>Name:</b> " +
-        students[i].fullName +
-        "</p>";
-      
-      html +=
-        "<p><b>Email:</b> " +
-        students[i].email +
-        "</p>";
-      
-      html +=
-        "<p><b>Institution:</b> " +
-        students[i].institution +
-        "</p>";
-      
-      html +=
-        "<p><b>Department:</b> " +
-        students[i].department +
-        "</p>";
-      
-      html +=
-        "<p><b>Level:</b> " +
-        students[i].level +
-        "</p>";
-      
-      html +=
-        '<button onclick="editStudent(' +
-        i +
-        ')">✏ Edit</button> ';
-      
-      html +=
-        '<button onclick="deleteStudent(' +
-        i +
-        ')" style="background:red;color:white;">🗑 Delete</button>';
-      
+      let realIndex = allStudents.indexOf(students[i]);
+      html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
+      html += "<p><b>Name:</b> " + students[i].fullName + "</p>";
+      if (students[i].studentId) html += "<p><b>Student ID:</b> " + students[i].studentId + "</p>";
+      html += "<p><b>Email:</b> " + students[i].email + "</p>";
+      html += "<p><b>Institution:</b> " + (students[i].institution || students[i].school || "Not Set") + "</p>";
+      html += "<p><b>Department:</b> " + (students[i].department || "General") + "</p>";
+      html += "<p><b>Level:</b> " + (students[i].level || "100 Level") + "</p>";
+      html += '<button onclick="editStudent(' + realIndex + ')">✏ Edit</button> ';
+      html += '<button onclick="deleteStudent(' + realIndex + ')" style="background:red;color:white;">🗑 Delete</button>';
       html += "</div>";
-      
     }
-    
   }
   
-  html +=
-    '<button onclick="location.reload()">⬅ Dashboard</button>';
-  
-  html += "</div>";
-  
+  html += '<button onclick="location.reload()">⬅ Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
-  
 }
-
-/* =========================================
-   DELETE STUDENT
-========================================= */
 
 function deleteStudent(index) {
-  
-  if (!confirm("Delete this student account?")) {
-    
-    return;
-    
-  }
-  
-  let students =
-    JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  
+  if (!confirm("Delete this student account?")) return;
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   students.splice(index, 1);
-  
-  localStorage.setItem(
-    "studentAccounts",
-    JSON.stringify(students)
-  );
-  
+  localStorage.setItem("studentAccounts", JSON.stringify(students));
   alert("Student deleted successfully.");
-  
   viewStudents();
-  
 }
-
-/* =========================================
-   EDIT STUDENT
-========================================= */
 
 function editStudent(index) {
-  
-  let students =
-    JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let s = students[index];
+  if (!s) return;
   
-  let html = "";
-  
-  html += '<div class="card">';
-  
+  let html = '<div class="card">';
   html += '<h2>✏ Edit Student Account</h2>';
-  
   html += '<label>Full Name</label><br>';
-  html += '<input type="text" id="editName" value="' + s.fullName + '"><br><br>';
-  
+  html += '<input type="text" id="editName" value="' + (s.fullName || "") + '"><br><br>';
   html += '<label>Email</label><br>';
-  html += '<input type="email" id="editEmail" value="' + s.email + '"><br><br>';
-  
+  html += '<input type="email" id="editEmail" value="' + (s.email || "") + '"><br><br>';
   html += '<label>Phone Number</label><br>';
-  html += '<input type="text" id="editPhone" value="' + s.phone + '"><br><br>';
-  
+  html += '<input type="text" id="editPhone" value="' + (s.phone || "") + '"><br><br>';
   html += '<label>Institution</label><br>';
-  html += '<input type="text" id="editInstitution" value="' + s.institution + '"><br><br>';
-  
+  html += '<input type="text" id="editInstitution" value="' + (s.institution || s.school || "") + '"><br><br>';
   html += '<label>Department</label><br>';
-  html += '<input type="text" id="editDepartment" value="' + s.department + '"><br><br>';
-  
+  html += '<input type="text" id="editDepartment" value="' + (s.department || "") + '"><br><br>';
   html += '<label>Level</label><br>';
-  html += '<input type="text" id="editLevel" value="' + s.level + '"><br><br>';
-  
+  html += '<input type="text" id="editLevel" value="' + (s.level || "100 Level") + '"><br><br>';
   html += '<label>Parent Name</label><br>';
-  html += '<input type="text" id="editParentName" value="' + s.parentName + '"><br><br>';
-  
+  html += '<input type="text" id="editParentName" value="' + (s.parentName || "") + '"><br><br>';
   html += '<label>Parent Phone</label><br>';
-  html += '<input type="text" id="editParentPhone" value="' + s.parentPhone + '"><br><br>';
-  
+  html += '<input type="text" id="editParentPhone" value="' + (s.parentPhone || "") + '"><br><br>';
   html += '<label>Parent Email</label><br>';
-  html += '<input type="email" id="editParentEmail" value="' + s.parentEmail + '"><br><br>';
-  
+  html += '<input type="email" id="editParentEmail" value="' + (s.parentEmail || "") + '"><br><br>';
   html += '<label>New Password (Leave empty to keep current password)</label><br>';
   html += '<input type="password" id="editPassword"><br><br>';
-  
   html += '<button onclick="saveStudentEdit(' + index + ')">💾 Save Changes</button> ';
-  
-  html += '<button onclick="viewStudents()">⬅ Cancel</button>';
-  
-  html += '</div>';
+  html += '<button onclick="viewStudents()">⬅ Cancel</button></div>';
   
   document.getElementById("app").innerHTML = html;
-  
 }
-
-/* =========================================
-   SAVE STUDENT EDIT
-========================================= */
 
 function saveStudentEdit(index) {
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  if (!students[index]) return;
   
-  let students =
-    JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  students[index].fullName = document.getElementById("editName").value.trim();
+  students[index].email = document.getElementById("editEmail").value.trim();
+  students[index].phone = document.getElementById("editPhone").value.trim();
+  let instVal = document.getElementById("editInstitution").value.trim();
+  students[index].institution = instVal;
+  students[index].school = instVal;
+  students[index].department = document.getElementById("editDepartment").value.trim();
+  students[index].level = document.getElementById("editLevel").value.trim();
+  students[index].parentName = document.getElementById("editParentName").value.trim();
+  students[index].parentPhone = document.getElementById("editParentPhone").value.trim();
+  students[index].parentEmail = document.getElementById("editParentEmail").value.trim();
   
-  students[index].fullName =
-    document.getElementById("editName").value.trim();
-  
-  students[index].email =
-    document.getElementById("editEmail").value.trim();
-  
-  students[index].phone =
-    document.getElementById("editPhone").value.trim();
-  
-  students[index].institution =
-    document.getElementById("editInstitution").value.trim();
-  
-  students[index].department =
-    document.getElementById("editDepartment").value.trim();
-  
-  students[index].level =
-    document.getElementById("editLevel").value.trim();
-  
-  students[index].parentName =
-    document.getElementById("editParentName").value.trim();
-  
-  students[index].parentPhone =
-    document.getElementById("editParentPhone").value.trim();
-  
-  students[index].parentEmail =
-    document.getElementById("editParentEmail").value.trim();
-  
-  let newPassword =
-    document.getElementById("editPassword").value.trim();
-  
+  let newPassword = document.getElementById("editPassword").value.trim();
   if (newPassword !== "") {
-    
     students[index].password = newPassword;
-    
   }
   
-  localStorage.setItem(
-    "studentAccounts",
-    JSON.stringify(students)
-  );
-  
+  localStorage.setItem("studentAccounts", JSON.stringify(students));
   alert("✅ Student account updated successfully.");
-  
   viewStudents();
-  
 }
-
 /* =========================================
-   RESULTS MANAGEMENT
-========================================= */
-
-function viewAllResults() {
-  
-  let results =
-    JSON.parse(localStorage.getItem("cbtResults")) || [];
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>📊 CBT Results</h2>';
-  
-  html +=
-    '<input type="text" id="resultSearch" ' +
-    'placeholder="🔍 Search by student, course, institution..." ' +
-    'onkeyup="searchResults()" ' +
-    'style="width:100%;padding:12px;margin-bottom:20px;">';
-  
-  html += '<div id="resultList">';
-  
-  if (results.length === 0) {
-    
-    html += "<p>No examination results available.</p>";
-    
-  } else {
-    
-    for (let i = 0; i < results.length; i++) {
-      
-      html +=
-        '<div class="result-card" style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      
-      html +=
-        "<p><b>Student:</b> " +
-        results[i].student +
-        "</p>";
-      
-            html += "<p><b>Institution:</b> " + (results[i].institution || "ASOO Education Platform") + "</p>";
-      html += "<p><b>Department:</b> " + (results[i].department || "General") + "</p>";
-      html += "<p><b>Level:</b> " + (results[i].level || "100 Level") + "</p>";
-      html += "<p><b>Course:</b> " + (results[i].course || "General CBT") + "</p>";
-
-      
-      html +=
-        "<p><b>Score:</b> " +
-        results[i].score +
-        "/" +
-        results[i].total +
-        "</p>";
-      
-      html +=
-        "<p><b>Percentage:</b> " +
-        results[i].percentage +
-        "%</p>";
-      
-      html +=
-        "<p><b>Grade:</b> " +
-        results[i].grade +
-        "</p>";
-      
-      html +=
-        "<p><b>Date:</b> " +
-        results[i].date +
-        "</p>";
-      
-      html +=
-        '<button onclick="deleteResult(' +
-        i +
-        ')" style="background:red;color:white;">🗑 Delete Result</button>';
-      
-      html += "</div>";
-      
-    }
-    
-  }
-  
-  html += "</div>";
-  
-  html +=
-    '<button onclick="location.reload()">⬅ Dashboard</button>';
-  
-  html += "</div>";
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-/* =========================================
-   SEARCH RESULTS
-========================================= */
-
-function searchResults() {
-  
-  let keyword =
-    document.getElementById("resultSearch")
-    .value
-    .toLowerCase();
-  
-  let cards =
-    document.getElementsByClassName("result-card");
-  
-  for (let i = 0; i < cards.length; i++) {
-    
-    let text =
-      cards[i].innerText.toLowerCase();
-    
-    cards[i].style.display =
-      text.includes(keyword) ?
-      "block" :
-      "none";
-    
-  }
-  
-}
-
-/* =========================================
-   DELETE RESULT
-========================================= */
-
-function deleteResult(index) {
-  
-  if (!confirm("Delete this result permanently?")) {
-    
-    return;
-    
-  }
-  
-  let results =
-    JSON.parse(localStorage.getItem("cbtResults")) || [];
-  
-  results.splice(index, 1);
-  
-  localStorage.setItem(
-    "cbtResults",
-    JSON.stringify(results)
-  );
-  
-  alert("✅ Result deleted successfully.");
-  
-  loadDashboardStats();
-  
-  viewAllResults();
-  
-}
-
-/* =========================================
-   APPROVE STUDENT APPLICATIONS
+   ADMIN MANAGER - PART 2A (APPLICATIONS)
 ========================================= */
 
 function reviewStudentApplications() {
@@ -464,10 +169,35 @@ function reviewStudentApplications() {
       let realIndex = allApplicants.indexOf(app);
       
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      html += '<p><b>Name:</b> ' + app.fullName + '</p>';
-      html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
+      html += '<h3>👤 ' + (app.fullName || "Applicant") + '</h3>';
+      html += '<p><b>Application ID:</b> ' + (app.applicantId || "N/A") + '</p>';
+      html += '<p><b>Email:</b> ' + (app.email || "N/A") + '</p>';
+      html += '<p><b>Phone:</b> ' + (app.phone || "N/A") + '</p>';
+      if (app.gender) html += '<p><b>Gender:</b> ' + app.gender + '</p>';
+      if (app.dob || app.dateOfBirth) html += '<p><b>Date of Birth:</b> ' + (app.dob || app.dateOfBirth) + '</p>';
+      if (app.address) html += '<p><b>Address:</b> ' + app.address + '</p>';
+      if (app.state || app.lga) html += '<p><b>State / LGA:</b> ' + (app.state || "") + ' ' + (app.lga || "") + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
+      if (app.guardianName || app.parentName) {
+        html += '<p><b>Parent / Guardian:</b> ' + (app.guardianName || app.parentName) + ' (' + (app.guardianPhone || app.parentPhone || "") + ')</p>';
+      }
+      if (app.appliedAt || app.date) html += '<p><b>Submitted On:</b> ' + (app.appliedAt || app.date) + '</p>';
+      
+      if (Array.isArray(app.documents) && app.documents.length > 0) {
+        html += '<div style="background:#f8f9fa;padding:10px;border-radius:8px;margin:8px 0;"><b>📂 Uploaded Documents:</b><ul style="margin:6px 0 0 18px;">';
+        app.documents.forEach(function(docItem) {
+          let docTitle = docItem.name || docItem.title || "Document";
+          let fileLabel = docItem.fileName || docItem.file || "Attached";
+          if (docItem.dataUrl && docItem.dataUrl.indexOf("data:") === 0) {
+            html += '<li><b>' + docTitle + ':</b> <a href="' + docItem.dataUrl + '" target="_blank" download="' + fileLabel + '">📎 View / Download (' + fileLabel + ')</a></li>';
+          } else {
+            html += '<li><b>' + docTitle + ':</b> ' + fileLabel + '</li>';
+          }
+        });
+        html += '</ul></div>';
+      }
+      
       html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
       
       if (app.status === "Approved") {
@@ -475,7 +205,7 @@ function reviewStudentApplications() {
         if (app.temporaryPassword) {
           html += '<p><b>Generated Password:</b> ' + app.temporaryPassword + '</p>';
           html += '<button onclick="copyAsooCredentials(' +
-            JSON.stringify(app.fullName + " (" + (app.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
+            JSON.stringify((app.fullName || "Student") + " (" + (app.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
             JSON.stringify(app.studentId || "").replace(/"/g, "&quot;") + ',' +
             JSON.stringify(app.email || "").replace(/"/g, "&quot;") + ',' +
             JSON.stringify(app.temporaryPassword).replace(/"/g, "&quot;") +
@@ -493,62 +223,74 @@ function reviewStudentApplications() {
     }
   }
   
-  html += '<button onclick="location.reload()">⬅ Dashboard</button>';
-  html += '</div>';
+  html += '<button onclick="location.reload()">⬅ Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
 }
+/* =========================================
+   ADMIN MANAGER - PART 2B (APPROVE & RESULTS)
+========================================= */
 
 function approveApplicant(index) {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
-    alert("🔒 Only the student's School Administrator can approve this application.");
-    return;
-  }
-  
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let app = applicants[index];
   if (!app) return;
   
-  let activeSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if ((app.school || "").trim().toLowerCase() !== activeSchool.toLowerCase()) {
-    alert("🔒 You can only approve applicants for your own school.");
+  let schoolName = app.school || app.institution || "ASOO Education Platform";
+  if (typeof schoolHasRoomForAnotherStudent === "function" && !schoolHasRoomForAnotherStudent(schoolName)) {
     return;
   }
   
   let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
-  let generatedPass = "ASOO" + Math.floor(1000 + Math.random() * 9000);
+  let chosenPass = app.password || ("ASOO" + Math.floor(1000 + Math.random() * 9000));
   let emailLower = (app.email || "").trim().toLowerCase();
   
-  delete app.password;
   app.status = "Approved";
   app.studentId = studentId;
-  app.temporaryPassword = generatedPass;
+  if (!app.password) {
+    app.temporaryPassword = chosenPass;
+    app.mustChangePassword = true;
+  }
   
-  students = students.filter(function(s) {
-    return (s.email || "").trim().toLowerCase() !== emailLower;
+  let existingIndex = students.findIndex(function(s) {
+    return (s.email || "").trim().toLowerCase() === emailLower;
   });
   
-  students.push({
-    id: Date.now(),
-    applicantId: app.applicantId,
-    fullName: app.fullName,
-    email: emailLower,
-    phone: app.phone || "",
-    institution: app.school,
-    school: app.school,
-    department: app.department || "",
-    level: "100 Level",
-    studentId: studentId,
-    password: generatedPass,
-    mustChangePassword: true,
-    role: "Student",
-    status: "Active"
-  });
+  if (existingIndex !== -1) {
+    students[existingIndex].studentId = studentId;
+    students[existingIndex].institution = schoolName;
+    students[existingIndex].school = schoolName;
+    students[existingIndex].department = app.department || students[existingIndex].department || "General";
+    students[existingIndex].level = students[existingIndex].level || "100 Level";
+    students[existingIndex].role = "Student";
+    students[existingIndex].status = "Active";
+    students[existingIndex].password = chosenPass;
+    students[existingIndex].mustChangePassword = !app.password;
+  } else {
+    students.push({
+      id: Date.now(),
+      fullName: app.fullName,
+      email: emailLower,
+      phone: app.phone || "",
+      institution: schoolName,
+      school: schoolName,
+      department: app.department || "General",
+      level: "100 Level",
+      parentName: app.parentName || app.guardianName || "",
+      parentPhone: app.parentPhone || app.guardianPhone || "",
+      parentEmail: app.parentEmail || "",
+      studentId: studentId,
+      password: chosenPass,
+      mustChangePassword: !app.password,
+      role: "Student",
+      status: "Active"
+    });
+  }
   
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   localStorage.setItem("studentAccounts", JSON.stringify(students));
   
-  alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nGenerated Password: " + generatedPass);
+  alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nGenerated Password: " + chosenPass);
   reviewStudentApplications();
 }
 
@@ -562,6 +304,7 @@ function rejectApplicant(index) {
   if (reason === null) return;
   
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  if (!applicants[index]) return;
   applicants[index].status = "Rejected";
   applicants[index].rejectionReason = reason;
   
@@ -569,50 +312,46 @@ function rejectApplicant(index) {
   alert("❌ Application Rejected.");
   reviewStudentApplications();
 }
-/* =========================================
-   ADMIN MANAGER - PART 2
-========================================= */
 
 function viewAllResults() {
   let allResults = JSON.parse(localStorage.getItem("cbtResults")) || [];
-  let results = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allResults) : allResults;
-
+  let results = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allResults, "cbtResults") : allResults;
+  
   let html = '<div class="card">';
   html += '<h2>📊 CBT Results</h2>';
   html += '<input type="text" id="resultSearch" placeholder="🔍 Search by student, course, institution..." onkeyup="searchResults()" style="width:100%;padding:12px;margin-bottom:20px;">';
   html += '<div id="resultList">';
-
+  
   if (results.length === 0) {
     html += "<p>No examination results available.</p>";
   } else {
     for (let i = 0; i < results.length; i++) {
       let realIndex = allResults.indexOf(results[i]);
+      let statusText = results[i].approved ?
+        "✅ Ratified" :
+        (results[i].status === "Declined" ? "❌ Declined" : "🟡 Pending");
+      
       html += '<div class="result-card" style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += "<p><b>Student:</b> " + results[i].student + "</p>";
-      html += "<p><b>Institution:</b> " + (results[i].institution || "ASOO Education Platform") + "</p>";
+      html += "<p><b>Institution:</b> " + (results[i].institution || results[i].school || "ASOO Education Platform") + "</p>";
       html += "<p><b>Department:</b> " + (results[i].department || "General") + "</p>";
       html += "<p><b>Level:</b> " + (results[i].level || "100 Level") + "</p>";
       html += "<p><b>Course:</b> " + (results[i].course || "General CBT") + "</p>";
-      html += "<p><b>Score:</b> " + results[i].score + "/" + results[i].total + "</p>";
-      html += "<p><b>Percentage:</b> " + results[i].percentage + "%</p>";
-      html += "<p><b>Grade:</b> " + results[i].grade + "</p>";
+      html += "<p><b>Score:</b> " + results[i].score + "/" + results[i].total + " (" + results[i].percentage + "% • Grade " + results[i].grade + ")</p>";
+      html += "<p><b>Status:</b> " + statusText + "</p>";
       html += "<p><b>Date:</b> " + results[i].date + "</p>";
       html += '<button onclick="deleteResult(' + realIndex + ')" style="background:red;color:white;">🗑 Delete Result</button>';
       html += "</div>";
     }
   }
-
-  html += "</div>";
-  html += '<button onclick="location.reload()">⬅ Dashboard</button>';
-  html += "</div>";
-
+  
+  html += '</div><button onclick="location.reload()">⬅ Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
 }
 
 function searchResults() {
   let keyword = document.getElementById("resultSearch").value.toLowerCase();
   let cards = document.getElementsByClassName("result-card");
-
   for (let i = 0; i < cards.length; i++) {
     let text = cards[i].innerText.toLowerCase();
     cards[i].style.display = text.includes(keyword) ? "block" : "none";
@@ -621,132 +360,10 @@ function searchResults() {
 
 function deleteResult(index) {
   if (!confirm("Delete this result permanently?")) return;
-
   let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
   results.splice(index, 1);
   localStorage.setItem("cbtResults", JSON.stringify(results));
-
   alert("✅ Result deleted successfully.");
-  loadDashboardStats();
+  if (typeof loadDashboardStats === "function") loadDashboardStats();
   viewAllResults();
-}
-
-function reviewStudentApplications() {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
-    document.getElementById("app").innerHTML =
-      '<div class="card"><h2>🔒 Private School Data</h2>' +
-      '<p>Student applications belong privately to each school. Only the approved School Administrator can view and approve their school\'s students.</p>' +
-      '<button onclick="location.reload()">⬅ Dashboard</button></div>';
-    return;
-  }
-  
-  let allApplicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  let applicants = typeof filterByActiveSchool === "function" ?
-    filterByActiveSchool(allApplicants, "applicantBank") :
-    [];
-  
-  let html = '<div class="card">';
-  html += '<h2>📝 Student Applications (Your School Only)</h2>';
-  
-  if (applicants.length === 0) {
-    html += '<p>No student applications submitted for your school yet.</p>';
-  } else {
-    for (let i = 0; i < applicants.length; i++) {
-      let app = applicants[i];
-      let realIndex = allApplicants.indexOf(app);
-      
-      html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      html += '<p><b>Name:</b> ' + app.fullName + '</p>';
-      html += '<p><b>Application ID:</b> ' + app.applicantId + '</p>';
-      html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
-      html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
-      html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
-      
-      if (app.status === "Approved") {
-        html += '<p><b>Student ID:</b> ' + (app.studentId || 'N/A') + '</p>';
-        if (app.temporaryPassword) {
-          html += '<p><b>Generated Password:</b> ' + app.temporaryPassword + '</p>';
-        } else {
-          html += '<p><small style="color:#555;">Student already changed their temporary password.</small></p>';
-        }
-      }
-      
-      if (app.status === "Pending") {
-        html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve</button> ';
-        html += '<button onclick="rejectApplicant(' + realIndex + ')" style="background:red;color:white;">❌ Reject</button>';
-      }
-      html += '</div>';
-    }
-  }
-  
-  html += '<button onclick="location.reload()">⬅ Dashboard</button>';
-  html += '</div>';
-  document.getElementById("app").innerHTML = html;
-}
-function approveApplicant(index) {
-  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  let app = applicants[index];
-
-  let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
-  let chosenPass = app.password || ("ASOO" + Math.floor(1000 + Math.random() * 9000));
-  let emailLower = (app.email || "").trim().toLowerCase();
-
-  app.status = "Approved";
-  app.studentId = studentId;
-  if (!app.password) {
-    app.temporaryPassword = chosenPass;
-  }
-
-  // Upgrade existing student account without duplicating or erasing their password
-  let existingIndex = students.findIndex(function(s) {
-    return (s.email || "").trim().toLowerCase() === emailLower;
-  });
-
-  if (existingIndex !== -1) {
-    students[existingIndex].studentId = studentId;
-    students[existingIndex].level = "100 Level";
-    students[existingIndex].role = "Student";
-    students[existingIndex].status = "Active";
-    students[existingIndex].password = chosenPass;
-  } else {
-    students.push({
-      id: Date.now(),
-      fullName: app.fullName,
-      email: emailLower,
-      phone: app.phone,
-      institution: app.school || "ASOO Education Platform",
-      school: app.school || "ASOO Education Platform",
-      department: app.department,
-      level: "100 Level",
-      studentId: studentId,
-      password: chosenPass,
-      role: "Student",
-      status: "Active"
-    });
-  }
-
-  localStorage.setItem("applicantBank", JSON.stringify(applicants));
-  localStorage.setItem("studentAccounts", JSON.stringify(students));
-
-  if (app.password) {
-    alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nStudent can log in with the password they created during registration.");
-  } else {
-    alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nTemp Password: " + chosenPass);
-  }
-
-  reviewStudentApplications();
-}
-
-function rejectApplicant(index) {
-  let reason = prompt("Enter reason for rejection:");
-  if (reason === null) return;
-
-  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  applicants[index].status = "Rejected";
-  applicants[index].rejectionReason = reason;
-
-  localStorage.setItem("applicantBank", JSON.stringify(applicants));
-  alert("❌ Application Rejected.");
-  reviewStudentApplications();
 }

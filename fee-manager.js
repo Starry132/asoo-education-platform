@@ -63,17 +63,25 @@ function feeSameSchool(a, b) {
   return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 }
 
+function getScopedStudentsForFees() {
+  let all = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let mySchool = (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "").trim().toLowerCase();
+  if (!mySchool) return all;
+  return all.filter(function(s) {
+    let sSchool = (s.institution || s.school || "").trim().toLowerCase();
+    return sSchool === mySchool;
+  });
+}
+
 function feeManager() {
-  let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  let students = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allStudents) : allStudents;
-
+  let students = getScopedStudentsForFees();
   let allFees = getFeeRecords();
-  let fees = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allFees) : allFees;
-
+  let fees = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allFees, "feeBank") : allFees;
+  
   let schools = JSON.parse(localStorage.getItem("schools")) || [];
   let institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
   let activeSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-
+  
   let allSchoolNames = [];
   if (activeSchool) {
     allSchoolNames.push(activeSchool);
@@ -81,39 +89,39 @@ function feeManager() {
     schools.forEach(function(s) { if (s.name) allSchoolNames.push(s.name); });
     institutions.forEach(function(i) { if (i.name && !allSchoolNames.includes(i.name)) allSchoolNames.push(i.name); });
   }
-
+  
   let schoolBankOptions = '<option value="">-- Select School --</option>';
   allSchoolNames.forEach(function(name) {
     schoolBankOptions += '<option value="' + name + '"' + (activeSchool === name ? ' selected' : '') + '>' + name + '</option>';
   });
-
+  
   let bankAccounts = getSchoolBankAccounts();
-  let visibleBanks = typeof filterByActiveSchool === "function" ? filterByActiveSchool(bankAccounts) : bankAccounts;
-
+  let visibleBanks = typeof filterByActiveSchool === "function" ? filterByActiveSchool(bankAccounts, "schoolBankAccounts") : bankAccounts;
+  
   let totalCollectedText = summarizeByCurrency(fees, "Paid");
   let totalPendingText = summarizeByCurrency(fees, "Unpaid");
-
-  let studentOptions = '<option value="">-- Select Student --</option>';
+  
+  let studentOptions = '<option value="">-- Select Student (' + students.length + ' in your school) --</option>';
   students.forEach(function(s, idx) {
-    let label = s.fullName + " (" + (s.studentId || s.email) + " - " + (s.institution || s.school || "") + ")";
+    let label = s.fullName + " (" + (s.studentId || s.email || "No ID") + ")";
     studentOptions += '<option value="' + idx + '">' + label + '</option>';
   });
-
+  
   let currencyOptions = "";
   SUPPORTED_CURRENCIES.forEach(function(c) {
     currencyOptions += '<option value="' + c.code + '">' + c.name + '</option>';
   });
-
+  
   let html = '<div class="card">';
   html += '<h2>💰 Multi-Currency School Fee & Bursary Manager</h2>';
   html += '<p style="color:#666;">Set your school receiving bank account, assign fees, verify student payment proofs, and issue receipts.</p><hr>';
-
+  
   html += '<div class="stats-grid" style="margin-bottom:20px;">';
   html += '<div class="stat-card"><h2>' + totalCollectedText + '</h2><p>✅ Total Paid</p></div>';
   html += '<div class="stat-card"><h2>' + totalPendingText + '</h2><p>⏳ Unpaid / Pending</p></div>';
   html += '<div class="stat-card"><h2>' + fees.length + '</h2><p>🧾 Total Invoices</p></div>';
   html += '</div>';
-
+  
   html += '<h3>🏦 1. School Bursary Bank Account (Where Students Pay Fees)</h3><br>';
   html += '<label><b>School / Institution</b></label><br>';
   html += '<select id="bursarySchoolSelect">' + schoolBankOptions + '</select><br><br>';
@@ -126,7 +134,7 @@ function feeManager() {
   html += '<label><b>School Online Payment Link (Optional Paystack/Flutterwave URL)</b></label><br>';
   html += '<input type="text" id="bursaryPayLink" placeholder="https://paystack.com..."><br><br>';
   html += '<button onclick="saveBursaryBankAccount()" style="background:#003366;color:white;">💾 Save School Bank Account</button><br><br>';
-
+  
   if (visibleBanks.length > 0) {
     visibleBanks.forEach(function(b) {
       html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:10px;border-radius:8px;margin-bottom:8px;">';
@@ -134,10 +142,10 @@ function feeManager() {
       html += '</div>';
     });
   }
-
+  
   html += '<hr><br>';
   html += '<h3>➕ 2. Assign Fee / Record Payment</h3><br>';
-  html += '<label><b>Select Student</b></label><br>';
+  html += '<label><b>Select Student (Your School Only)</b></label><br>';
   html += '<select id="feeStudentSelect">' + studentOptions + '</select><br><br>';
   html += '<label><b>Fee Title</b></label><br>';
   html += '<input type="text" id="feeTitle" placeholder="e.g. Tuition Fee, CBT Exam Fee"><br><br>';
@@ -154,14 +162,14 @@ function feeManager() {
   html += '</select><br><br>';
   html += '<label><b>Payment Reference (Optional)</b></label><br>';
   html += '<input type="text" id="feeReference" placeholder="e.g. Bank Transfer / Cash"><br><br>';
-
+  
   html += '<button onclick="saveNewFeeRecord()">💾 Save Fee Record</button> ';
   html += '<button onclick="location.reload()">⬅ Dashboard</button><hr><br>';
-
+  
   html += '<h3>📋 3. School Fee Invoices & Student Payment Proofs</h3><br>';
   html += '<input type="text" id="feeSearchInput" onkeyup="filterFeeRecords()" placeholder="🔍 Search student, receipt ID, or fee..." style="width:100%;padding:12px;margin-bottom:15px;">';
   html += '<div id="feeRecordsList">';
-
+  
   if (fees.length === 0) {
     html += '<p>No school fee records added yet.</p>';
   } else {
@@ -170,7 +178,7 @@ function feeManager() {
       let realIndex = allFees.indexOf(f);
       let badgeColor = f.status === "Paid" ? "#28a745" : (f.status === "Pending Verification" ? "#fd7e14" : "#dc3545");
       let currCode = f.currency || "NGN";
-
+      
       html += '<div class="fee-item-card" style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += '<p><b>🧾 Receipt/Invoice No:</b> ' + f.receiptNo + '</p>';
       html += '<p><b>👤 Student:</b> ' + f.studentName + ' (' + (f.studentId || f.studentEmail) + ')</p>';
@@ -181,7 +189,7 @@ function feeManager() {
       if (f.senderName) html += '<p><b>💳 Sender Name:</b> ' + f.senderName + '</p>';
       if (f.reference) html += '<p><b>🔖 Reference:</b> ' + f.reference + '</p>';
       html += '<p><b>📅 Date:</b> ' + f.date + '</p><br>';
-
+      
       if (f.status !== "Paid") {
         html += '<button onclick="markFeeAsPaid(' + realIndex + ')" style="background:#28a745;color:white;">✅ Confirm & Mark Paid</button> ';
       } else {
@@ -191,7 +199,7 @@ function feeManager() {
       html += '</div>';
     }
   }
-
+  
   html += '</div></div>';
   document.getElementById("app").innerHTML = html;
 }
@@ -232,9 +240,7 @@ function saveBursaryBankAccount() {
 }
 
 function saveNewFeeRecord() {
-  let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  let students = typeof filterByActiveSchool === "function" ? filterByActiveSchool(allStudents) : allStudents;
-
+  let students = getScopedStudentsForFees();
   let studentIdx = document.getElementById("feeStudentSelect").value;
   let title = document.getElementById("feeTitle").value.trim();
   let session = document.getElementById("feeSession").value.trim();
@@ -242,16 +248,21 @@ function saveNewFeeRecord() {
   let amount = document.getElementById("feeAmount").value.trim();
   let status = document.getElementById("feeStatus").value;
   let reference = document.getElementById("feeReference").value.trim();
-
+  
   if (studentIdx === "" || !title || !amount || Number(amount) <= 0) {
     alert("⚠ Please select a student, enter a fee title, and enter a valid amount.");
     return;
   }
-
+  
   let student = students[Number(studentIdx)];
-  let schoolName = student.institution || student.school || "ASOO Education Platform";
+  if (!student) {
+    alert("⚠ Selected student not found.");
+    return;
+  }
+  
+  let schoolName = student.institution || student.school || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "") || "ASOO Education Platform";
   let receiptNo = "RCP-" + Math.floor(100000 + Math.random() * 900000);
-
+  
   let allFees = getFeeRecords();
   allFees.push({
     receiptNo: receiptNo,
@@ -261,7 +272,7 @@ function saveNewFeeRecord() {
     institution: schoolName,
     school: schoolName,
     department: student.department || "",
-    level: student.level || "",
+    level: student.level || "100 Level",
     title: title,
     session: session || "2025/2026",
     currency: currency,
@@ -270,7 +281,7 @@ function saveNewFeeRecord() {
     reference: reference,
     date: new Date().toLocaleDateString()
   });
-
+  
   saveFeeRecords(allFees);
   alert("✅ Fee record saved successfully! (" + receiptNo + " • " + formatMoney(amount, currency) + ")");
   feeManager();
