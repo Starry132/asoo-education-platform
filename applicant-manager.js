@@ -156,119 +156,217 @@ function printApplicantAdmissionLetter(applicantId) {
   document.body.innerHTML = html;
 }
 /* =========================================
-   APPLICANT MANAGER - PART 2
+   APPLICANT MANAGER - PART 2A (SCHOOL-ISOLATED FORM)
 ========================================= */
+
+function appSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+}
 
 function publicApplicantRegistration() {
   let html = '<div class="card">';
   html += '<h2>📝 Applicant Registration</h2><br>';
-
+  
   html += '<label><b>Full Name</b></label><br><br>';
   html += '<input id="applicantName" placeholder="Enter Full Name"><br><br>';
-
+  
   html += '<label><b>Email</b></label><br><br>';
   html += '<input type="email" id="applicantEmail" placeholder="Enter Email"><br><br>';
-
+  
   html += '<label><b>Phone Number</b></label><br><br>';
   html += '<input id="applicantPhone" placeholder="Enter Phone Number"><br><br>';
-
+  
   html += '<label><b>Gender</b></label><br><br>';
   html += '<select id="applicantGender">';
   html += '<option value="">Select Gender</option>';
   html += '<option>Male</option>';
   html += '<option>Female</option>';
   html += '</select><br><br>';
-
+  
   html += '<label><b>Date of Birth</b></label><br><br>';
   html += '<input type="date" id="applicantDOB"><br><br>';
-
+  
   html += '<label><b>Residential Address</b></label><br><br>';
   html += '<textarea id="applicantAddress" placeholder="Enter Residential Address"></textarea><br><br>';
-
+  
   html += '<label><b>Institution / School</b></label><br><br>';
-  html += '<select id="applicantInstitution" onchange="loadApplicantDepartments()"></select><br><br>';
-
+  html += '<select id="applicantInstitution" onchange="onApplicantSchoolChange()"></select><br><br>';
+  
   html += '<label><b>Department</b></label><br><br>';
   html += '<select id="applicantDepartment" onchange="loadApplicantProgrammes()"></select><br><br>';
-
-  html += '<label><b>Programme</b></label><br><br>';
-  html += '<select id="applicantProgramme"></select><br><br>';
-
   
-  html += '<h3>📂 Applicant Documents</h3><br>';
-  html += (typeof loadApplicantDocuments === "function" ? loadApplicantDocuments() : "");
-
+  html += '<label><b>Programme / Level</b></label><br><br>';
+  html += '<select id="applicantProgramme"></select><br><br>';
+  
+  html += '<h3>📂 Required School Documents</h3><br>';
+  html += '<div id="applicantDocsContainer"><p style="color:#666;">Select an Institution / School above to load its required documents.</p></div>';
+  
   html += '<button onclick="submitPublicApplicant()">💾 Submit Application</button> ';
   html += '<button onclick="window.location.href=\'login.html\'">⬅ Back to Portal</button>';
   html += '</div>';
-
+  
   document.getElementById("officeContent").innerHTML = html;
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("schools").get(),
+      asooDb.collection("asoo_platform_data").doc("institutionBank").get(),
+      asooDb.collection("asoo_platform_data").doc("departmentBank").get(),
+      asooDb.collection("asoo_platform_data").doc("levelBank").get(),
+      asooDb.collection("asoo_platform_data").doc("documentBank").get()
+    ]).then(function(docs) {
+      let keys = ["schools", "institutionBank", "departmentBank", "levelBank", "documentBank"];
+      docs.forEach(function(d, idx) {
+        if (d.exists && d.data().data) {
+          localStorage.setItem(keys[idx], d.data().data);
+        }
+      });
+      loadApplicantInstitutions();
+    }).catch(function() {
+      loadApplicantInstitutions();
+    });
+  } else {
+    loadApplicantInstitutions();
+  }
+}
 
-  loadApplicantInstitutions();
+function onApplicantSchoolChange() {
+  loadApplicantDepartments();
+  loadApplicantProgrammes();
+  refreshApplicantDocumentsBox();
+}
+
+function refreshApplicantDocumentsBox() {
+  let box = document.getElementById("applicantDocsContainer");
+  if (!box) return;
+  let selectedSchool = document.getElementById("applicantInstitution").value;
+  if (!selectedSchool) {
+    box.innerHTML = '<p style="color:#666;">Select an Institution / School above to load its required documents.</p>';
+    return;
+  }
+  let fieldsHtml = typeof loadApplicantDocuments === "function" ? loadApplicantDocuments(selectedSchool) : "";
+  box.innerHTML = fieldsHtml || '<p style="color:#666;">No extra document uploads required by ' + selectedSchool + '.</p>';
 }
 
 function loadApplicantInstitutions() {
   let select = document.getElementById("applicantInstitution");
   if (!select) return;
-
+  
   let institutions = JSON.parse(localStorage.getItem("institutionBank")) || [];
   let schools = JSON.parse(localStorage.getItem("schools")) || [];
-
+  
   let names = [];
-  institutions.forEach(function(item) {
-    if (item.name) names.push(item.name);
-  });
   schools.forEach(function(item) {
-    if (item.name && !names.includes(item.name)) names.push(item.name);
+    if (item.name && item.status === "Approved" && !names.includes(item.name)) {
+      names.push(item.name);
+    }
   });
-
-  let options = '<option value="">-- Select Institution --</option>';
+  institutions.forEach(function(item) {
+    if (item.name && (!item.status || item.status === "Active") && !names.includes(item.name)) {
+      names.push(item.name);
+    }
+  });
+  
+  let options = '<option value="">-- Select Approved Institution --</option>';
   names.forEach(function(name) {
     options += '<option value="' + name + '">' + name + '</option>';
   });
   select.innerHTML = options;
-
-  loadApplicantDepartments();
+  
+  onApplicantSchoolChange();
 }
 
 function loadApplicantDepartments() {
   let deptSelect = document.getElementById("applicantDepartment");
   if (!deptSelect) return;
-
+  
   let selectedSchool = document.getElementById("applicantInstitution").value;
+  if (!selectedSchool) {
+    deptSelect.innerHTML = '<option value="">-- Select School First --</option>';
+    return;
+  }
+  
   let departments = JSON.parse(localStorage.getItem("departmentBank")) || [];
-
   let options = '<option value="">-- Select Department --</option>';
+  
   departments.forEach(function(dept) {
-    let deptName = dept.name || dept.departmentName || dept;
+    let deptName = dept.name || dept.departmentName || "";
     let deptSchool = dept.institution || dept.school || "";
-    if (!selectedSchool || !deptSchool || deptSchool === selectedSchool) {
+    if (deptName && appSameSchool(deptSchool, selectedSchool)) {
       options += '<option value="' + deptName + '">' + deptName + '</option>';
     }
   });
   deptSelect.innerHTML = options;
-
-  loadApplicantProgrammes();
 }
 
 function loadApplicantProgrammes() {
   let progSelect = document.getElementById("applicantProgramme");
   if (!progSelect) return;
-
+  
+  let selectedSchool = document.getElementById("applicantInstitution").value;
+  if (!selectedSchool) {
+    progSelect.innerHTML = '<option value="">-- Select School First --</option>';
+    return;
+  }
+  
   let levels = JSON.parse(localStorage.getItem("levelBank")) || [];
-
-  let options = '<option value="">-- Select Programme --</option>';
-  let defaults = ["ND (National Diploma)", "HND (Higher National Diploma)", "B.Sc. / Degree", "NCE", "Pre-ND / Remedial"];
-  defaults.forEach(function(p) {
-    options += '<option value="' + p + '">' + p + '</option>';
+  let schoolLevels = levels.filter(function(lvl) {
+    let lvlSchool = lvl.institution || lvl.school || "";
+    return appSameSchool(lvlSchool, selectedSchool);
   });
-  levels.forEach(function(lvl) {
-    let name = lvl.name || lvl;
-    if (!defaults.includes(name)) {
-      options += '<option value="' + name + '">' + name + '</option>';
-    }
-  });
+  
+  let options = '<option value="">-- Select Programme / Level --</option>';
+  if (schoolLevels.length > 0) {
+    schoolLevels.forEach(function(lvl) {
+      let name = lvl.name || lvl.levelName || "";
+      if (name) options += '<option value="' + name + '">' + name + '</option>';
+    });
+  } else {
+    let defaults = ["ND (National Diploma)", "HND (Higher National Diploma)", "B.Sc. / Degree", "NCE", "100 Level"];
+    defaults.forEach(function(p) {
+      options += '<option value="' + p + '">' + p + '</option>';
+    });
+  }
   progSelect.innerHTML = options;
+}
+/* =========================================
+   APPLICANT MANAGER - PART 2B (FILE UPLOAD & CLOUD SAVE)
+========================================= */
+
+function readSelectedApplicantFiles() {
+  let inputs = document.querySelectorAll('#applicantDocsContainer input[type="file"]');
+  let tasks = [];
+  
+  inputs.forEach(function(inp) {
+    if (!inp.files || !inp.files[0]) return;
+    let file = inp.files[0];
+    let docLabel = inp.getAttribute("data-doc-name") || "Document";
+    
+    tasks.push(new Promise(function(resolve) {
+      if (file.size > 350 * 1024) {
+        resolve({
+          name: docLabel,
+          fileName: file.name + " (" + Math.round(file.size / 1024) + " KB - attached)",
+          dataUrl: ""
+        });
+        return;
+      }
+      let reader = new FileReader();
+      reader.onload = function(ev) {
+        resolve({
+          name: docLabel,
+          fileName: file.name,
+          dataUrl: ev.target.result || ""
+        });
+      };
+      reader.onerror = function() {
+        resolve({ name: docLabel, fileName: file.name, dataUrl: "" });
+      };
+      reader.readAsDataURL(file);
+    }));
+  });
+  
+  return Promise.all(tasks);
 }
 
 function submitPublicApplicant() {
@@ -296,28 +394,45 @@ function submitPublicApplicant() {
   
   let applicantId = "APP" + Math.floor(100000 + Math.random() * 900000);
   
-  applicantBank.push({
-    applicantId: applicantId,
-    fullName: fullName,
-    email: email,
-    phone: phone,
-    gender: gender,
-    dob: dob,
-    address: address,
-    school: school,
-    department: department,
-    programme: programme,
-    status: "Pending",
-    createdAt: new Date().toLocaleDateString()
+  readSelectedApplicantFiles().then(function(uploadedDocs) {
+    applicantBank.push({
+      applicantId: applicantId,
+      fullName: fullName,
+      email: email,
+      phone: phone,
+      gender: gender,
+      dob: dob,
+      address: address,
+      school: school,
+      institution: school,
+      department: department,
+      programme: programme,
+      documents: uploadedDocs,
+      status: "Pending",
+      createdAt: new Date().toLocaleDateString()
+    });
+    
+    let appJson = JSON.stringify(applicantBank);
+    localStorage.setItem("applicantBank", appJson);
+    
+    function finishSubmit() {
+      alert(
+        "✅ Application Submitted!\n\n" +
+        "Your Application ID is: " + applicantId + "\n" +
+        "Save this ID and use 'Check Student Admission & Password' on login.html once your school approves you."
+      );
+      window.location.href = "login.html";
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("applicantBank").set({
+        data: appJson,
+        updatedAt: new Date().toISOString()
+      }).then(finishSubmit).catch(function() {
+        finishSubmit();
+      });
+    } else {
+      finishSubmit();
+    }
   });
-  
-  localStorage.setItem("applicantBank", JSON.stringify(applicantBank));
-  
-  alert(
-    "✅ Application Submitted!\n\n" +
-    "Your Application ID is: " + applicantId + "\n" +
-    "Check your admission status later to receive your Student ID and generated password once approved."
-  );
-  
-  window.location.href = "applicant-portal.html";
 }

@@ -230,15 +230,30 @@ function saveOwnerPaymentSettings() {
     bankName: document.getElementById("ownerBankName").value.trim(),
     accountNumber: document.getElementById("ownerAccountNumber").value.trim(),
     accountName: document.getElementById("ownerAccountName").value.trim(),
-    schoolPrice: document.getElementById("ownerSchoolPrice").value.trim(),
-    studentPrice: document.getElementById("ownerStudentPrice").value.trim(),
+    schoolPrice: document.getElementById("ownerSchoolPrice").value.trim() || "NGN 15,000 / Term",
+    studentPrice: document.getElementById("ownerStudentPrice").value.trim() || "NGN 2,000 / Term",
     paystackLink: document.getElementById("ownerPaystackLink").value.trim()
   };
-  savePremiumData(data);
-  alert("✅ Your receiving bank account & pricing details have been saved!");
-  premiumManager();
+  
+  let premJson = JSON.stringify(data);
+  localStorage.setItem(PREMIUM_KEY, premJson);
+  
+  function done() {
+    alert("✅ Your receiving account details have been saved!");
+    premiumManager();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("premiumBank").set({
+      data: premJson,
+      updatedAt: new Date().toISOString()
+    }).then(done).catch(function(err) {
+      alert("Cloud save failed: " + err.message);
+    });
+  } else {
+    done();
+  }
 }
-
 function approvePremiumPayment(idx) {
   let data = getPremiumData();
   let req = data.paymentRequests[idx];
