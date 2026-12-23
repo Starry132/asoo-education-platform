@@ -1,448 +1,126 @@
-function departmentManager() {
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>🏢 Department Manager</h2>';
-  
-  html += '<p>Manage all departments.</p><br>';
-  
-  html += '<button onclick="addDepartment()">➕ Add Department</button> ';
-  
-  html += '<button onclick="viewDepartments()">📖 View Departments</button> ';
-  
-  html += '<button onclick="editDepartments()">✏ Edit Departments</button> ';
-  
-  html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
+/* =========================================
+   DEPARTMENT MANAGER (SCHOOL-ISOLATED)
+========================================= */
+
+function deptSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 }
 
-function addDepartment() {
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>➕ Add Department</h2>';
-  
-  html += '<label><b>🏛 Institution</b></label><br><br>';
-  
-  html += '<select id="deptInstitution"></select><br><br>';
-  
-  html += '<label><b>🏢 Department Name</b></label><br><br>';
-  
-  html += '<input id="deptName" placeholder="Enter Department Name"><br><br>';
-  
-  html += '<button onclick="saveDepartment()">💾 Save Department</button> ';
-  
-  html += '<button onclick="departmentManager()">⬅ Back</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-  loadDepartmentInstitutionDropdown();
-  
+function getScopedDepartments() {
+  var all = JSON.parse(localStorage.getItem("departmentBank")) || [];
+  if (typeof filterByActiveSchool === "function") {
+    return filterByActiveSchool(all, "departmentBank");
+  }
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return all;
+  return all.filter(function(d) {
+    return deptSameSchool(d.institution || d.school, mySchool);
+  });
 }
 
-function loadDepartmentInstitutionDropdown() {
-  
-  var select = document.getElementById("deptInstitution");
-  
-  if (!select) {
+function fillScopedDeptInstitutionSelect(selectId, selectedVal) {
+  var sel = document.getElementById(selectId);
+  if (!sel) return;
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (mySchool) {
+    sel.innerHTML = '<option value="' + mySchool + '" selected>' + mySchool + '</option>';
     return;
   }
+  var insts = JSON.parse(localStorage.getItem("institutionBank")) || [];
+  var schools = JSON.parse(localStorage.getItem("schools")) || [];
+  var names = [];
+  insts.forEach(function(i) { if (i.name && names.indexOf(i.name) === -1) names.push(i.name); });
+  schools.forEach(function(s) { if (s.name && s.status === "Approved" && names.indexOf(s.name) === -1) names.push(s.name); });
   
-  var institutions =
-    JSON.parse(localStorage.getItem("institutionBank")) || [];
-  
-  select.innerHTML = '<option value="">Select Institution</option>';
-  
-  for (var i = 0; i < institutions.length; i++) {
-    
-    select.innerHTML +=
-      '<option value="' + institutions[i].name + '">' +
-      institutions[i].name +
-      '</option>';
-    
-  }
-  
+  var html = '<option value="">-- Select Institution --</option>';
+  names.forEach(function(n) {
+    html += '<option value="' + n + '"' + (deptSameSchool(n, selectedVal) ? ' selected' : '') + '>' + n + '</option>';
+  });
+  sel.innerHTML = html;
+}
+
+function departmentManager() {
+  var html = '<div class="card">';
+  html += '<h2>🏢 Department Manager</h2>';
+  html += '<p style="color:#666;">Manage academic departments for your school.</p><br>';
+  html += '<button onclick="addDepartmentForm()">➕ Add Department</button> ';
+  html += '<button onclick="viewDepartments()">👁 View Departments</button> ';
+  html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
+}
+
+function addDepartmentForm() {
+  var html = '<div class="card">';
+  html += '<h2>➕ Add Department</h2><br>';
+  html += '<label><b>Institution / School</b></label><br>';
+  html += '<select id="deptInstitution"></select><br><br>';
+  html += '<label><b>Department Name</b></label><br>';
+  html += '<input type="text" id="deptName" placeholder="e.g. Computer Science"><br><br>';
+  html += '<button onclick="saveDepartment()">💾 Save Department</button> ';
+  html += '<button onclick="departmentManager()">⬅ Back</button>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
+  fillScopedDeptInstitutionSelect("deptInstitution", "");
 }
 
 function saveDepartment() {
-  
-  var institution =
-    document.getElementById("deptInstitution").value;
-  
-  var department =
-    document.getElementById("deptName").value.trim();
-  
-  if (institution === "" || department === "") {
-    
-    alert("Please complete all fields.");
-    
+  var institution = document.getElementById("deptInstitution").value.trim();
+  var name = document.getElementById("deptName").value.trim();
+  if (!institution || !name) {
+    alert("⚠ Please select an Institution and enter Department Name.");
     return;
-    
   }
   
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  // Prevent duplicate department in the same institution
-  for (var i = 0; i < departments.length; i++) {
-    
-    if (
-      departments[i].institution === institution &&
-      departments[i].name.toLowerCase() === department.toLowerCase()
-    ) {
-      
-      alert("This department already exists in the selected institution.");
-      
-      return;
-      
-    }
-    
-  }
-  
-  departments.push({
-    
-    id: Date.now(),
-    
-    institution: institution,
-    
-    name: department,
-    
-    status: "Active"
-    
+  var all = JSON.parse(localStorage.getItem("departmentBank")) || [];
+  var dup = all.find(function(d) {
+    return deptSameSchool(d.institution || d.school, institution) &&
+      deptSameSchool(d.name || d.departmentName, name);
   });
+  if (dup) {
+    alert("⚠ This department already exists for " + institution + ".");
+    return;
+  }
   
-  localStorage.setItem(
-    "departmentBank",
-    JSON.stringify(departments)
-  );
-  
-  alert("✅ Department added successfully!");
-  
+  all.push({
+    id: Date.now(),
+    institution: institution,
+    school: institution,
+    name: name,
+    status: "Active"
+  });
+  localStorage.setItem("departmentBank", JSON.stringify(all));
+  alert("✅ Department saved for " + institution + "!");
   departmentManager();
-  
 }
 
 function viewDepartments() {
+  var all = JSON.parse(localStorage.getItem("departmentBank")) || [];
+  var scoped = getScopedDepartments();
+  var html = '<div class="card"><h2>🏢 School Departments</h2><br>';
   
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>🏢 All Departments</h2>';
-  
-  if (departments.length === 0) {
-    
-    html += '<p>No departments have been added yet.</p>';
-    
+  if (scoped.length === 0) {
+    html += '<p>No departments added for your school yet.</p>';
   } else {
-    
-    for (var i = 0; i < departments.length; i++) {
-      
-      html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      
-      html += '<h3>' + departments[i].name + '</h3>';
-      
-      html += '<p><b>Institution:</b> ' + departments[i].institution + '</p>';
-      
-      html += '<p><b>Status:</b> ' + departments[i].status + '</p>';
-      
+    for (var i = 0; i < scoped.length; i++) {
+      var d = scoped[i];
+      var realIndex = all.indexOf(d);
+      html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
+      html += '<h3>' + (d.name || d.departmentName) + '</h3>';
+      html += '<p><b>Institution:</b> ' + (d.institution || d.school) + '</p>';
+      html += '<button onclick="deleteDepartment(' + realIndex + ')" style="background:red;color:white;">🗑 Delete</button>';
       html += '</div>';
-      
     }
-    
   }
   
-  html += '<br>';
-  
-  html += '<button onclick="departmentManager()">⬅ Back</button>';
-  
-  html += '</div>';
-  
+  html += '<button onclick="departmentManager()">⬅ Back</button></div>';
   document.getElementById("app").innerHTML = html;
-  
-}
-
-function editDepartments() {
-  
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>✏ Edit Departments</h2>';
-  
-  if (departments.length === 0) {
-    
-    html += '<p>No departments available.</p>';
-    
-  } else {
-    
-    for (var i = 0; i < departments.length; i++) {
-      
-      html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      
-      html += '<h3>' + departments[i].name + '</h3>';
-      
-      html += '<p><b>Institution:</b> ' + departments[i].institution + '</p>';
-      
-      html += '<button onclick="editDepartmentForm(' + i + ')">✏ Edit</button> ';
-
-html += '<button onclick="deleteDepartment(' + i + ')">🗑 Delete</button> ';
-
-html += '<button onclick="programmeBank(' + i + ')">📚 Programme Bank</button>';
-      
-      html += '</div>';
-      
-    }
-    
-  }
-  
-  html += '<br>';
-  
-  html += '<button onclick="departmentManager()">⬅ Back</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-function editDepartmentForm(index) {
-  
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  var institutions =
-    JSON.parse(localStorage.getItem("institutionBank")) || [];
-  
-  var html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>✏ Edit Department</h2>';
-  
-  html += '<label><b>🏛 Institution</b></label><br><br>';
-  
-  html += '<select id="editDeptInstitution">';
-  
-  for (var i = 0; i < institutions.length; i++) {
-    
-    html += '<option value="' + institutions[i].name + '"';
-    
-    if (institutions[i].name === departments[index].institution) {
-      
-      html += ' selected';
-      
-    }
-    
-    html += '>';
-    
-    html += institutions[i].name;
-    
-    html += '</option>';
-    
-  }
-  
-  html += '</select><br><br>';
-  
-  html += '<label><b>🏢 Department Name</b></label><br><br>';
-  
-  html += '<input id="editDeptName" value="' + departments[index].name + '"><br><br>';
-  
-  html += '<button onclick="updateDepartment(' + index + ')">💾 Save Changes</button> ';
-  
-  html += '<button onclick="editDepartments()">⬅ Back</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-function updateDepartment(index) {
-  
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  var institution =
-    document.getElementById("editDeptInstitution").value;
-  
-  var department =
-    document.getElementById("editDeptName").value.trim();
-  
-  if (institution === "" || department === "") {
-    
-    alert("Please complete all fields.");
-    
-    return;
-    
-  }
-  
-  // Prevent duplicate department in the same institution
-  for (var i = 0; i < departments.length; i++) {
-    
-    if (
-      i !== index &&
-      departments[i].institution === institution &&
-      departments[i].name.toLowerCase() === department.toLowerCase()
-    ) {
-      
-      alert("This department already exists in the selected institution.");
-      
-      return;
-      
-    }
-    
-  }
-  
-  departments[index].institution = institution;
-  departments[index].name = department;
-  
-  localStorage.setItem(
-    "departmentBank",
-    JSON.stringify(departments)
-  );
-  
-  alert("✅ Department updated successfully!");
-  
-  editDepartments();
-  
 }
 
 function deleteDepartment(index) {
-  
-  var departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  if (!confirm("⚠ Are you sure you want to delete this department?")) {
-    return;
-  }
-  
-  departments.splice(index, 1);
-  
-  localStorage.setItem(
-    "departmentBank",
-    JSON.stringify(departments)
-  );
-  
-  alert("✅ Department deleted successfully!");
-  
-  editDepartments();
-  
-}
-
-/* =========================================
-   PROGRAMME BANK
-========================================= */
-
-function programmeBank(index) {
-  
-  let departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  let department = departments[index];
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>📚 Programme Bank</h2>';
-  
-  html += '<h3>' + department.name + '</h3>';
-  
-  html += '<p><b>Institution:</b> ' +
-    department.institution +
-    '</p><br>';
-  
-  html += '<input id="programmeName" placeholder="Enter Programme Name"><br><br>';
-  
-  html += '<button onclick="saveProgramme(' + index + ')">💾 Save Programme</button> ';
-  
-  html += '<button onclick="editDepartments()">⬅ Back</button>';
-  
-  html += '<hr><br>';
-  
-  if (!department.programmes) {
-    
-    department.programmes = [];
-    
-  }
-  
-  for (let i = 0; i < department.programmes.length; i++) {
-    
-    html += '<p>📖 ' + department.programmes[i] + '</p>';
-    
-  }
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-/* =========================================
-   SAVE PROGRAMME
-========================================= */
-
-function saveProgramme(index) {
-  
-  let departments =
-    JSON.parse(localStorage.getItem("departmentBank")) || [];
-  
-  let programme =
-    document.getElementById("programmeName").value.trim();
-  
-  if (programme === "") {
-    
-    alert("Please enter Programme Name.");
-    
-    return;
-    
-  }
-  
-  if (!departments[index].programmes) {
-    
-    departments[index].programmes = [];
-    
-  }
-  
-  // Prevent duplicate programme
-  for (let i = 0; i < departments[index].programmes.length; i++) {
-    
-    if (departments[index].programmes[i].toLowerCase() === programme.toLowerCase()) {
-      
-      alert("This programme already exists.");
-      
-      return;
-      
-    }
-    
-  }
-  
-  departments[index].programmes.push(programme);
-  
-  localStorage.setItem(
-    "departmentBank",
-    JSON.stringify(departments)
-  );
-  
-  alert("✅ Programme Added Successfully.");
-  
-  programmeBank(index);
-  
+  if (!confirm("Delete this department?")) return;
+  var all = JSON.parse(localStorage.getItem("departmentBank")) || [];
+  all.splice(index, 1);
+  localStorage.setItem("departmentBank", JSON.stringify(all));
+  viewDepartments();
 }
