@@ -170,3 +170,98 @@ function renderStudentInstitutionBanner() {
   if (!schoolName) return;
   card.innerHTML = buildSchoolBrandBanner(schoolName, "Official Student Portal");
 }
+
+/* =========================================
+   AUTO-STAMP LOGO ON CERTIFICATES, LETTERS & ID CARDS
+========================================= */
+
+function getSchoolHeaderPrintHtml(schoolName, docTitle) {
+  var prof = getSchoolBranding(schoolName) || {};
+  var name = prof.schoolName || prof.institution || schoolName || "ASOO EDUCATION PLATFORM";
+  var motto = prof.motto ? '<p style="margin:2px 0;font-style:italic;color:#555;">"' + prof.motto + '"</p>' : "";
+  var contact = (prof.address || prof.phone || prof.email) ?
+    '<p style="margin:2px 0;font-size:12px;color:#666;">' + [prof.address, prof.phone, prof.email].filter(Boolean).join(" • ") + '</p>' :
+    "";
+  var theme = prof.themeColor || "#003366";
+  var logo = prof.badge ?
+    '<img src="' + prof.badge + '" alt="School Logo" style="width:82px;height:82px;object-fit:contain;margin-bottom:6px;border-radius:10px;">' :
+    "";
+  
+  return (
+    '<div style="text-align:center;border-bottom:3px solid ' + theme + ';padding-bottom:12px;margin-bottom:16px;">' +
+    logo +
+    '<h2 style="margin:4px 0;color:' + theme + ';">' + name.toUpperCase() + '</h2>' +
+    motto +
+    contact +
+    (docTitle ? '<h3 style="margin:8px 0 0 0;color:#222;letter-spacing:1px;">' + docTitle + '</h3>' : '') +
+    '</div>'
+  );
+}
+
+function stampLogoIntoCard(containerEl, schoolName, docTitle) {
+  if (!containerEl || containerEl.getAttribute("data-logo-stamped") === "1") return;
+  var text = (containerEl.innerText || "").toLowerCase();
+  var isTargetDoc =
+    text.indexOf("certificate") !== -1 ||
+    text.indexOf("id card") !== -1 ||
+    text.indexOf("student id") !== -1 ||
+    text.indexOf("transcript") !== -1 ||
+    text.indexOf("admission letter") !== -1;
+  
+  if (!isTargetDoc) return;
+  containerEl.setAttribute("data-logo-stamped", "1");
+  var headerDiv = document.createElement("div");
+  headerDiv.innerHTML = getSchoolHeaderPrintHtml(schoolName, docTitle || "");
+  containerEl.insertBefore(headerDiv, containerEl.firstChild);
+}
+
+function getCurrentContextSchoolName() {
+  var st = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (st && (st.institution || st.school)) return st.institution || st.school;
+  var adm = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+  if (adm && (adm.institution || adm.school)) return adm.institution || adm.school;
+  var stf = JSON.parse(localStorage.getItem("loggedInStaff") || "null");
+  if (stf && (stf.institution || stf.school)) return stf.institution || stf.school;
+  return "";
+}
+
+(function() {
+  // Automatically prepend school logo header to pop-up print windows (certificates, letters, transcripts)
+  var origOpen = window.open;
+  window.open = function(url, name, specs) {
+    var win = origOpen.apply(this, arguments);
+    var schoolName = getCurrentContextSchoolName();
+    if (!win || !schoolName) return win;
+    
+    var prof = getSchoolBranding(schoolName);
+    if (!prof || !prof.badge) return win;
+    
+    setTimeout(function() {
+      try {
+        if (!win.document || !win.document.body) return;
+        if (win.document.body.querySelector('img[src^="data:image"]')) return;
+        var wrapper = win.document.createElement("div");
+        wrapper.innerHTML = getSchoolHeaderPrintHtml(schoolName, "");
+        win.document.body.insertBefore(wrapper, win.document.body.firstChild);
+      } catch (e) {}
+    }, 120);
+    
+    return win;
+  };
+  
+  // Automatically prepend school logo header to on-screen ID cards & certificates
+  window.addEventListener("load", function() {
+    var root = document.getElementById("app") || document.getElementById("officeContent") || document.body;
+    if (!root) return;
+    var schoolName = getCurrentContextSchoolName();
+    if (!schoolName) return;
+    
+    var obs = new MutationObserver(function() {
+      var cards = root.querySelectorAll(".card");
+      cards.forEach(function(c) {
+        stampLogoIntoCard(c, schoolName, "");
+      });
+    });
+    obs.observe(root, { childList: true, subtree: true });
+  });
+})();
