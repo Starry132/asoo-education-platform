@@ -307,6 +307,79 @@ function saveChangedStudentPassword() {
   location.reload();
 }
 
+function healLoggedInStudentSchool(callback) {
+    let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+    if (!student) {
+      if (callback) callback();
+      return;
+    }
+
+    function applyRepair() {
+      let emailLow = (student.email || "").trim().toLowerCase();
+      let stuId = (student.studentId || student.admissionNumber || "").trim().toUpperCase();
+      let nameLow = (student.fullName || "").trim().toLowerCase();
+
+      let sources = []
+        .concat(JSON.parse(localStorage.getItem("applicantBank")) || [])
+        .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+        .concat(JSON.parse(localStorage.getItem("studentBank")) || []);
+
+      let match = sources.find(function(rec) {
+        if (!rec || typeof rec !== "object") return false;
+        let hasSchool = !!(rec.institution || rec.school);
+        if (!hasSchool) return false;
+        return (
+          (stuId && ((rec.studentId || "").trim().toUpperCase() === stuId || (rec.admissionNumber || "").trim().toUpperCase() === stuId)) ||
+          (emailLow && (rec.email || "").trim().toLowerCase() === emailLow) ||
+          (nameLow && (rec.fullName || "").trim().toLowerCase() === nameLow)
+        );
+      });
+
+      let repairedSchool = (student.institution || student.school || (match && (match.institution || match.school)) || "").trim();
+      if (!repairedSchool) {
+        let schools = (JSON.parse(localStorage.getItem("schools")) || []).filter(function(s) { return s.status === "Approved"; });
+        if (schools.length === 1) repairedSchool = schools[0].name;
+      }
+
+      let changed = false;
+      if (repairedSchool && student.institution !== repairedSchool) {
+        student.institution = repairedSchool;
+        student.school = repairedSchool;
+        changed = true;
+      }
+      if (match) {
+        if (!student.department && match.department) { student.department = match.department; changed = true; }
+        if (!student.level && (match.level || match.programme)) { student.level = match.level || match.programme; changed = true; }
+        if (!student.passport && match.passport) { student.passport = match.passport; changed = true; }
+        if (!student.studentId && match.studentId) { student.studentId = match.studentId; changed = true; }
+      }
+
+      if (changed) {
+        localStorage.setItem("loggedInStudent", JSON.stringify(student));
+      }
+      if (callback) callback();
+    }
+
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc("applicantBank").get(),
+        asooDb.collection("asoo_platform_data").doc("studentAccounts").get(),
+        asooDb.collection("asoo_platform_data").doc("institutionProfiles").get(),
+        asooDb.collection("asoo_platform_data").doc("schools").get()
+      ]).then(function(docs) {
+        let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools"];
+        docs.forEach(function(d, idx) {
+          if (d.exists && d.data().data) localStorage.setItem(keys[idx], d.data().data);
+        });
+        applyRepair();
+      }).catch(function() {
+        applyRepair();
+      });
+    } else {
+      applyRepair();
+    }
+  }
+
 function fixStudentPortalCardFields() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
@@ -458,10 +531,12 @@ function printMyStudentIdCard() {
     navigator.serviceWorker.register("./sw.js").catch(function() {});
   }
   if (enforceStudentFirstPasswordChange()) return;
-  loadStudentSchoolMemos();
-  fixStudentPortalCardFields();
-  isolateStudentCoursesAndProfile();
-  updateStudentPremiumBadges();
+  healLoggedInStudentSchool(function() {
+    loadStudentSchoolMemos();
+    fixStudentPortalCardFields();
+    isolateStudentCoursesAndProfile();
+    updateStudentPremiumBadges();
+  });
 });
 </script>
 
