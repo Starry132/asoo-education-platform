@@ -539,8 +539,12 @@ function studentExamHallPortal() {
   var easySets = getEasyCbtSets().filter(function(s) {
     return ebSame(s.school || s.institution, school);
   });
-  
+
   var html = '<div class="card">';
+  if (typeof buildSchoolBrandBanner === "function") {
+  var st = JSON.parse(localStorage.getItem("loggedInStudent") || "{}");
+  html += buildSchoolBrandBanner(st.institution || st.school || "", "Official Examination Hall");
+}
   html += '<h2>🕒 Scheduled Exams & Easy CBT</h2>';
   html += '<p><b>Institution:</b> ' + school + '</p><hr>';
   
@@ -665,6 +669,10 @@ function startEasyRunner(cfg) {
   ];
   
   var html = '<div class="card">';
+  if (typeof buildSchoolBrandBanner === "function") {
+  var st = JSON.parse(localStorage.getItem("loggedInStudent") || "{}");
+  html += buildSchoolBrandBanner(st.institution || st.school || "", "Official Examination Hall");
+}
   html += '<h2>' + (cfg.isRealExam ? "🔒 " : "⚡ ") + cfg.course + ' — ' + cfg.title + '</h2>';
   html += '<div id="easyCbtClock" style="font-weight:bold;color:#dc3545;margin-bottom:14px;">Timer starting...</div>';
   

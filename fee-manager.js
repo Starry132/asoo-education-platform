@@ -64,13 +64,35 @@ function feeSameSchool(a, b) {
 }
 
 function getScopedStudentsForFees() {
-  let all = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   let mySchool = (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "").trim().toLowerCase();
-  if (!mySchool) return all;
-  return all.filter(function(s) {
-    let sSchool = (s.institution || s.school || "").trim().toLowerCase();
-    return sSchool === mySchool;
+  let seen = {};
+  let merged = [];
+  
+  function addIfMatch(item, defaultSchool) {
+    if (!item || !item.fullName) return;
+    let sSchool = (item.institution || item.school || defaultSchool || "").trim().toLowerCase();
+    if (mySchool && sSchool !== mySchool) return;
+    let key = (item.studentId || item.email || item.fullName).trim().toLowerCase();
+    if (seen[key]) return;
+    seen[key] = true;
+    merged.push({
+      fullName: item.fullName,
+      email: item.email || "",
+      studentId: item.studentId || "",
+      institution: item.institution || item.school || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : ""),
+      school: item.institution || item.school || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : ""),
+      department: item.department || "General",
+      level: item.level || "100 Level"
+    });
+  }
+  
+  (JSON.parse(localStorage.getItem("studentAccounts")) || []).forEach(function(s) { addIfMatch(s); });
+  (JSON.parse(localStorage.getItem("studentBank")) || []).forEach(function(s) { addIfMatch(s); });
+  (JSON.parse(localStorage.getItem("applicantBank")) || []).forEach(function(a) {
+    if (a && a.status === "Approved") addIfMatch(a);
   });
+  
+  return merged;
 }
 
 function feeManager() {
@@ -418,6 +440,15 @@ function submitStudentFeeProof(receiptNo) {
   studentFeePortal();
 }
 
+function getSchoolBadgeData(schoolName) {
+  let profiles = JSON.parse(localStorage.getItem("institutionProfiles")) || [];
+  let key = (schoolName || "").trim().toLowerCase();
+  let found = profiles.find(function(p) {
+    return (p.institution || p.school || p.schoolName || "").trim().toLowerCase() === key;
+  });
+  return found || null;
+}
+
 function printFeeReceipt(receiptNo) {
   let allFees = getFeeRecords();
   let fee = allFees.find(function(f) { return f.receiptNo === receiptNo; });
@@ -425,14 +456,25 @@ function printFeeReceipt(receiptNo) {
     alert("Receipt not found.");
     return;
   }
-
+  
+  let prof = getSchoolBadgeData(fee.institution || fee.school);
+  let theme = (prof && prof.themeColor) || "#003366";
+  let logoHtml = (prof && prof.badge) ?
+    '<div style="text-align:center;margin-bottom:10px;"><img src="' + prof.badge + '" style="width:78px;height:78px;object-fit:contain;border-radius:10px;"></div>' :
+    '';
+  let mottoHtml = (prof && prof.motto) ?
+    '<p style="text-align:center;font-style:italic;color:#555;margin:2px 0 8px 0;">"' + prof.motto + '"</p>' :
+    '';
+  
   let currCode = fee.currency || "NGN";
   let win = window.open("", "_blank", "width=850,height=700");
   win.document.write(
     '<html><head><title>Official School Fee Receipt - ' + fee.receiptNo + '</title>' +
-    '<style>body{font-family:Arial,sans-serif;padding:35px;color:#222;}.box{border:2px solid #003366;border-radius:12px;padding:30px;max-width:650px;margin:auto;}h2,h3{text-align:center;color:#003366;}table{width:100%;border-collapse:collapse;margin-top:20px;}td{padding:10px;border-bottom:1px solid #ddd;}.paid{color:#28a745;font-weight:bold;font-size:18px;border:2px solid #28a745;padding:6px 14px;border-radius:6px;display:inline-block;}</style>' +
+    '<style>body{font-family:Arial,sans-serif;padding:35px;color:#222;}.box{border:3px solid ' + theme + ';border-radius:12px;padding:30px;max-width:650px;margin:auto;}h2,h3{text-align:center;color:' + theme + ';margin:4px 0;}table{width:100%;border-collapse:collapse;margin-top:20px;}td{padding:10px;border-bottom:1px solid #ddd;}.paid{color:#28a745;font-weight:bold;font-size:18px;border:2px solid #28a745;padding:6px 14px;border-radius:6px;display:inline-block;}</style>' +
     '</head><body><div class="box">' +
-    '<h2>🏫 ' + fee.institution + '</h2>' +
+    logoHtml +
+    '<h2>' + fee.institution + '</h2>' +
+    mottoHtml +
     '<h3>OFFICIAL SCHOOL FEE RECEIPT</h3><hr>' +
     '<p style="text-align:right;"><span class="paid">✔ PAID</span></p>' +
     '<table>' +

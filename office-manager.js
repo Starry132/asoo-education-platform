@@ -353,13 +353,11 @@ function loadOfficeDashboard() {
     return (r.institution || "").toLowerCase() === (staff.school || "").toLowerCase();
   });
 
-  // Header
-  let headerHtml = '<div class="card" style="background:#003366;color:white;">';
-  headerHtml += '<h2 style="margin:0;">🏢 ' + staff.office + '</h2>';
-  headerHtml += '<p style="margin:6px 0 0 0;">🏫 ' + staff.school + '</p>';
-  headerHtml += '<p style="margin:4px 0 0 0;">👤 ' + staff.fullName + ' (' + staff.staffId + ')</p>';
-  headerHtml += '</div>';
-  document.getElementById("officeHeader").innerHTML = headerHtml;
+// Header
+let headerHtml = typeof buildSchoolBrandBanner === "function" ?
+  buildSchoolBrandBanner(staff.school, "🏢 " + staff.office + " • 👤 " + staff.fullName + " (" + staff.staffId + ")") :
+  '<div class="card" style="background:#003366;color:white;"><h2>🏢 ' + staff.office + '</h2><p>🏫 ' + staff.school + '</p></div>';
+document.getElementById("officeHeader").innerHTML = headerHtml;
 
   // Menu & Overview
   let menuHtml = '<div class="card">';

@@ -1,459 +1,172 @@
 /* =========================================
-   INSTITUTION PROFILE MANAGER
+   INSTITUTION PROFILE & SCHOOL LOGO/BADGE
 ========================================= */
 
-let uploadedBadge = "";
+function ipSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+}
 
-let editingInstitutionProfile = -1;
+function getInstitutionProfiles() {
+  return JSON.parse(localStorage.getItem("institutionProfiles")) || [];
+}
+
+function getSchoolBranding(schoolName) {
+  var key = (schoolName || "").trim().toLowerCase();
+  if (!key) return null;
+  var profiles = getInstitutionProfiles();
+  return profiles.find(function(p) {
+    return ipSameSchool(p.institution || p.school || p.schoolName, key);
+  }) || null;
+}
+
+function buildSchoolBrandBanner(schoolName, subtitle) {
+  var prof = getSchoolBranding(schoolName);
+  var title = (prof && (prof.schoolName || prof.institution)) || schoolName || "ASOO Education Platform";
+  var motto = (prof && prof.motto) || "";
+  var theme = (prof && prof.themeColor) || "#003366";
+  var badge = (prof && prof.badge) || "";
+  
+  var html = '<div style="display:flex;align-items:center;gap:14px;background:' + theme + ';color:white;padding:14px 16px;border-radius:10px;margin-bottom:14px;">';
+  if (badge) {
+    html += '<img src="' + badge + '" alt="School Logo" style="width:62px;height:62px;object-fit:contain;background:white;padding:4px;border-radius:10px;flex-shrink:0;">';
+  }
+  html += '<div>';
+  html += '<h3 style="margin:0;color:white;">' + title + '</h3>';
+  if (motto) html += '<small style="opacity:0.9;font-style:italic;">"' + motto + '"</small><br>';
+  if (subtitle) html += '<small style="opacity:0.95;">' + subtitle + '</small>';
+  html += '</div></div>';
+  return html;
+}
 
 function institutionProfileManager() {
-  
-  var currentSchool =
-  JSON.parse(localStorage.getItem("currentSchool")) || {};
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>🏫 Institution Profile Manager</h2>';
-  
-  html += '<p>Create and manage your institution profile.</p><br>';
-  
-  html += '<button onclick="createInstitutionProfile()">➕ Create Profile</button> ';
-  
-  html += '<button onclick="viewInstitutionProfiles()">👁 View Profiles</button> ';
-  
-  html += '<button onclick="editInstitutionProfiles()">✏ Edit Profile</button> ';
- 
-  html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-/* =========================================
-   CREATE INSTITUTION PROFILE
-========================================= */
-
-function createInstitutionProfile() {
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>🏫 Create Institution Profile</h2>';
-  
-  html += '<label><b>Select Institution</b></label><br><br>';
-  
-  html += '<select id="profileInstitution"></select><br><br>';
-  
-  html += '<label><b>School Motto</b></label><br><br>';
-  
-  html += '<input id="schoolMotto"><br><br>';
-  
-  html += '<label><b>School Address</b></label><br><br>';
-
-html += '<textarea id="schoolAddress"></textarea><br><br>';
-  
-  html += '<label><b>School Phone</b></label><br><br>';
-  
-  html += '<input id="schoolPhone"><br><br>';
-  
-  html += '<label><b>School Email</b></label><br><br>';
-  
-  html += '<input id="schoolEmail"><br><br>';
-  
-  html += '<label><b>School Website</b></label><br><br>';
-  
-  html += '<input id="schoolWebsite"><br><br>';
-  
-  html += '<label><b>🛡 School Badge</b></label><br><br>';
-
-html += '<input type="file" id="schoolBadge" accept="image/*" onchange="previewSchoolBadge(event)"><br><br>';
-
-html += '<img id="badgePreview" style="width:100px;height:100px;border-radius:50%;display:none;border:2px solid #ccc;"><br><br>';
-  
-  html += '<label><b>Theme Color</b></label><br><br>';
-  
-  html += '<input type="color" id="schoolColor" value="#003366"><br><br>';
-  
-  html += '<button onclick="saveInstitutionProfile()">💾 Save Profile</button> ';
-  
-  html += '<button onclick="institutionProfileManager()">⬅ Back</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-  loadInstitutionProfileDropdown();
-  
-}
-
-/* =========================================
-   LOAD INSTITUTION DROPDOWN
-========================================= */
-
-function loadInstitutionProfileDropdown() {
-  
-  let select = document.getElementById("profileInstitution");
-  
-  if (!select) return;
-  
-  let institutions =
-    JSON.parse(localStorage.getItem("institutionBank")) || [];
-  
-  select.innerHTML =
-    '<option value="">Select Institution</option>';
-  
-  for (let i = 0; i < institutions.length; i++) {
-    
-    select.innerHTML +=
-      '<option value="' +
-      institutions[i].name +
-      '">' +
-      institutions[i].name +
-      '</option>';
-    
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) {
+    document.getElementById("app").innerHTML =
+      '<div class="card"><h2>🏫 Institution Profile</h2>' +
+      '<p>Sign in as a School Administrator to upload your school logo/badge and update your profile.</p>' +
+      '<button onclick="location.reload()">⬅ Dashboard</button></div>';
+    return;
   }
   
+  var existing = getSchoolBranding(mySchool) || {};
+  var html = '<div class="card">';
+  html += '<h2>🏫 Institution Profile & Official Logo/Badge</h2>';
+  html += '<p style="color:#666;">Your logo/badge appears on your Student Portal, Exam Hall, Results, Fee Receipts, Certificates, and Office Dashboards.</p><hr>';
+  
+  if (existing.badge) {
+    html += '<div style="text-align:center;margin:12px 0;">';
+    html += '<img id="ipLogoPreview" src="' + existing.badge + '" style="width:96px;height:96px;object-fit:contain;border:2px solid #003366;border-radius:12px;padding:6px;background:white;"><br>';
+    html += '<small>Current School Logo / Badge</small></div>';
+  } else {
+    html += '<div style="text-align:center;margin:12px 0;"><img id="ipLogoPreview" style="display:none;width:96px;height:96px;object-fit:contain;border:2px solid #003366;border-radius:12px;padding:6px;background:white;"></div>';
+  }
+  
+  html += '<label><b>Upload School Logo / Badge (PNG or JPG)</b></label><br>';
+  html += '<input type="file" id="ipLogoFile" accept="image/*" onchange="previewInstitutionLogo(this)"><br><br>';
+  
+  html += '<label><b>School / Institution Name</b></label><br>';
+  html += '<input type="text" id="ipSchoolName" value="' + (existing.schoolName || mySchool) + '" readonly><br><br>';
+  
+  html += '<label><b>School Motto</b></label><br>';
+  html += '<input type="text" id="ipMotto" value="' + (existing.motto || "") + '" placeholder="e.g. Knowledge and Integrity"><br><br>';
+  
+  html += '<label><b>Official Address</b></label><br>';
+  html += '<input type="text" id="ipAddress" value="' + (existing.address || "") + '" placeholder="Enter school address"><br><br>';
+  
+  html += '<label><b>Phone Number</b></label><br>';
+  html += '<input type="text" id="ipPhone" value="' + (existing.phone || "") + '" placeholder="Enter official phone"><br><br>';
+  
+  html += '<label><b>Official Email</b></label><br>';
+  html += '<input type="email" id="ipEmail" value="' + (existing.email || "") + '" placeholder="Enter official email"><br><br>';
+  
+  html += '<label><b>Brand Theme Color</b></label><br>';
+  html += '<input type="color" id="ipThemeColor" value="' + (existing.themeColor || "#003366") + '" style="height:42px;width:90px;"><br><br>';
+  
+  html += '<button onclick="saveInstitutionProfile()" style="background:#28a745;color:white;">💾 Save Profile & Logo</button> ';
+  html += '<button onclick="location.reload()">🏠 Dashboard</button>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
 }
 
-/* =========================================
-   SAVE INSTITUTION PROFILE
-========================================= */
+function previewInstitutionLogo(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = document.getElementById("ipLogoPreview");
+    if (img) {
+      img.src = e.target.result;
+      img.style.display = "inline-block";
+    }
+  };
+  reader.readAsDataURL(input.files[0]);
+}
 
 function saveInstitutionProfile() {
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return;
   
-  let institution =
-    document.getElementById("profileInstitution").value;
+  var existing = getSchoolBranding(mySchool) || {};
+  var fileInput = document.getElementById("ipLogoFile");
   
-  let schoolMotto =
-    document.getElementById("schoolMotto").value.trim();
-  
-  let schoolAddress =
-    document.getElementById("schoolAddress").value.trim();
-  
-  let schoolPhone =
-    document.getElementById("schoolPhone").value.trim();
-  
-  let schoolEmail =
-    document.getElementById("schoolEmail").value.trim();
-  
-  let schoolWebsite =
-    document.getElementById("schoolWebsite").value.trim();
-  
-  let schoolColor =
-    document.getElementById("schoolColor").value;
-  
-  if (institution === "") {
+  function commitProfile(badgeDataUrl) {
+    var profiles = getInstitutionProfiles();
+    var idx = profiles.findIndex(function(p) {
+      return ipSameSchool(p.institution || p.school || p.schoolName, mySchool);
+    });
     
-    alert("Please select an institution.");
+    var record = {
+      institution: mySchool,
+      school: mySchool,
+      schoolName: mySchool,
+      motto: document.getElementById("ipMotto").value.trim(),
+      address: document.getElementById("ipAddress").value.trim(),
+      phone: document.getElementById("ipPhone").value.trim(),
+      email: document.getElementById("ipEmail").value.trim(),
+      themeColor: document.getElementById("ipThemeColor").value || "#003366",
+      badge: badgeDataUrl || existing.badge || ""
+    };
     
-    return;
+    if (idx !== -1) profiles[idx] = record;
+    else profiles.push(record);
     
-  }
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  let profile = {
+    var jsonStr = JSON.stringify(profiles);
+    localStorage.setItem("institutionProfiles", jsonStr);
     
-    institution: institution,
-    
-    schoolName: institution,
-    
-    motto: schoolMotto,
-    
-    address: schoolAddress,
-    
-    phone: schoolPhone,
-    
-    email: schoolEmail,
-    
-    website: schoolWebsite,
-    
-    badge: uploadedBadge,
-    
-    themeColor: schoolColor
-    
-  };
-  
-  let existing = editingInstitutionProfile;
-  
-  if (existing >= 0) {
-    
-    profiles[existing] = profile;
-    
-  } else {
-    
-    profiles.push(profile);
-    
-  }
-  
-  localStorage.setItem(
-    "institutionProfiles",
-    JSON.stringify(profiles)
-  );
-  
-  alert("✅ Institution Profile Saved Successfully.");
-  
-  institutionProfileManager();
-  
-  editingInstitutionProfile = -1;
-}
-
-/* =========================================
-   PREVIEW SCHOOL BADGE
-========================================= */
-
-function previewSchoolBadge(event) {
-  
-  let file = event.target.files[0];
-  
-  if (!file) return;
-  
-  let reader = new FileReader();
-  
-  reader.onload = function(e) {
-    
-    uploadedBadge = e.target.result;
-    
-    let img = document.getElementById("badgePreview");
-    
-    img.src = uploadedBadge;
-    
-    img.style.display = "block";
-    
-  };
-  
-  reader.readAsDataURL(file);
-  
-}
-
-/* =========================================
-   VIEW INSTITUTION PROFILES
-========================================= */
-
-function viewInstitutionProfiles() {
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>👁 Institution Profiles</h2><br>';
-  
-  if (profiles.length === 0) {
-    
-    html += '<p>No Institution Profile Found.</p>';
-    
-  } else {
-    
-    for (let i = 0; i < profiles.length; i++) {
-      
-      html += '<div style="border:2px solid ' + profiles[i].themeColor + ';padding:20px;border-radius:12px;margin-bottom:20px;">';
-      
-      if (profiles[i].badge !== "") {
-        
-        html += '<div style="text-align:center;">';
-        
-        html += '<img src="' + profiles[i].badge + '" style="width:80px;height:80px;border-radius:50%;">';
-        
-        html += '</div><br>';
-        
-      }
-      
-      html += '<h3>' + profiles[i].schoolName + '</h3>';
-      
-      html += '<p><b>Motto:</b> ' + profiles[i].motto + '</p>';
-      
-      html += '<p><b>Address:</b> ' + profiles[i].address + '</p>';
-      
-      html += '<p><b>Phone:</b> ' + profiles[i].phone + '</p>';
-      
-      html += '<p><b>Email:</b> ' + profiles[i].email + '</p>';
-      
-      html += '<p><b>Website:</b> ' + profiles[i].website + '</p>';
-      
-      html += '</div>';
-      
+    function done() {
+      alert("✅ School Profile & Logo saved!");
+      institutionProfileManager();
     }
     
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("institutionProfiles").set({
+        data: jsonStr,
+        updatedAt: new Date().toISOString()
+      }).then(done).catch(function() { done(); });
+    } else {
+      done();
+    }
   }
   
-  html += '<button onclick="institutionProfileManager()">⬅ Back</button>';
-  
-  html += '</div>';
-  
-  document.getElementById("app").innerHTML = html;
-  
-}
-
-function editInstitutionProfiles() {
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  let html = "";
-  
-  html += '<div class="card">';
-  
-  html += '<h2>✏ Edit Institution Profiles</h2><br>';
-  
-  if (profiles.length === 0) {
-    
-    html += "<p>No profile found.</p>";
-    
+  if (fileInput && fileInput.files && fileInput.files[0]) {
+    var file = fileInput.files[0];
+    if (file.size > 350 * 1024) {
+      alert("⚠ Please choose a logo image under 350 KB so it syncs fast across phones.");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(e) { commitProfile(e.target.result); };
+    reader.readAsDataURL(file);
   } else {
-    
-    for (let i = 0; i < profiles.length; i++) {
-      
-      html += '<div style="border:1px solid #ddd;padding:15px;border-radius:10px;margin-bottom:15px;">';
-      
-      html += "<h3>" + profiles[i].schoolName + "</h3>";
-      
-      html += '<button onclick="loadInstitutionProfileForEdit(' + i + ')">✏ Edit</button> ';
-      
-      html += '<button onclick="deleteInstitutionProfile(' + i + ')">🗑 Delete</button>';
-      
-      html += "</div>";
-      
-    }
-    
+    commitProfile("");
   }
-  
-  html += '<button onclick="institutionProfileManager()">⬅ Back</button>';
-  
-  html += "</div>";
-  
-  document.getElementById("app").innerHTML = html;
-  
 }
 
-function deleteInstitutionProfile(index) {
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  if (!confirm("⚠ Are you sure you want to delete this Institution Profile?")) {
-    return;
-  }
-  
-  profiles.splice(index, 1);
-  
-  localStorage.setItem(
-    "institutionProfiles",
-    JSON.stringify(profiles)
-  );
-  
-  alert("✅ Institution Profile deleted successfully.");
-  
-  editInstitutionProfiles();
-  
-}
-
-function loadInstitutionProfileForEdit(index) {
-  
-  editingInstitutionProfile = index;
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  let profile = profiles[index];
-  
-  createInstitutionProfile();
-  
-  setTimeout(function() {
-    
-    document.getElementById("profileInstitution").value = profile.institution;
-    
-    document.getElementById("schoolMotto").value = profile.motto;
-    
-    document.getElementById("schoolAddress").value = profile.address;
-    
-    document.getElementById("schoolPhone").value = profile.phone;
-    
-    document.getElementById("schoolEmail").value = profile.email;
-    
-    document.getElementById("schoolWebsite").value = profile.website;
-    
-    document.getElementById("schoolColor").value = profile.themeColor;
-    
-    uploadedBadge = profile.badge || "";
-    
-    if (uploadedBadge !== "") {
-      
-      let img = document.getElementById("badgePreview");
-      
-      img.src = uploadedBadge;
-      
-      img.style.display = "block";
-      
-    }
-    
-  }, 100);
-  
-}
-
-/* =========================================
-   DISPLAY INSTITUTION PROFILE ON STUDENT PAGE
-========================================= */
-
-function loadInstitutionProfile() {
-  
-  let student =
-    JSON.parse(localStorage.getItem("loggedInStudent"));
-  
-  if (!student) return;
-  
-  let profiles =
-    JSON.parse(localStorage.getItem("institutionProfiles")) || [];
-  
-  let profile = profiles.find(function(item) {
-    return item.institution === student.institution;
-  });
-  
-  if (!profile) return;
-  
-  let card = document.getElementById("institutionProfileCard");
-  
+function renderStudentInstitutionBanner() {
+  var card = document.getElementById("institutionProfileCard");
   if (!card) return;
-  
-  let html = "";
-  
-  html += '<div style="border:3px solid ' + profile.themeColor + ';padding:20px;border-radius:12px;background:#ffffff;">';
-  
-  if (profile.badge) {
-    
-    html += '<div style="text-align:center;">';
-    
-    html += '<img src="' + profile.badge + '" style="width:100px;height:100px;border-radius:50%;">';
-    
-    html += '</div><br>';
-    
-  }
-  
-  html += '<h2 style="text-align:center;color:' + profile.themeColor + ';">' + profile.schoolName + '</h2>';
-  
-  html += '<p style="text-align:center;"><b>' + profile.motto + '</b></p>';
-  
-  html += '<hr>';
-  
-  html += '<p><b>📍 Address:</b> ' + profile.address + '</p>';
-  
-  html += '<p><b>☎ Phone:</b> ' + profile.phone + '</p>';
-  
-  html += '<p><b>📧 Email:</b> ' + profile.email + '</p>';
-  
-  html += '<p><b>🌐 Website:</b> ' + profile.website + '</p>';
-  
-  html += '</div>';
-  
-  card.innerHTML = html;
-  
+  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  var schoolName = student.institution || student.school || "";
+  if (!schoolName) return;
+  card.innerHTML = buildSchoolBrandBanner(schoolName, "Official Student Portal");
 }
-

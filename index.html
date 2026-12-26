@@ -321,16 +321,20 @@ function viewResults() {
   let all = JSON.parse(localStorage.getItem("cbtResults")) || [];
   let myEmail = (student.email || "").trim().toLowerCase();
   let myName = (student.fullName || "").trim().toLowerCase();
-  let mySchool = (student.institution || student.school || "").trim().toLowerCase();
+  let mySchool = (student.institution || student.school || "").trim();
   
   let mine = all.filter(function(r) {
     let rSchool = (r.institution || r.school || "").trim().toLowerCase();
-    if (mySchool && rSchool && rSchool !== mySchool) return false;
+    if (mySchool && rSchool && rSchool !== mySchool.toLowerCase()) return false;
     return (myEmail && (r.studentEmail || "").trim().toLowerCase() === myEmail) ||
       (myName && (r.student || "").trim().toLowerCase() === myName);
   });
   
-  let html = '<div class="card"><h2>📊 My CBT Results</h2>';
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(mySchool, "Official Examination Result Sheet") :
+    "";
+  
+  let html = '<div class="card">' + banner + '<h2>📊 My CBT Results</h2>';
   if (mine.length === 0) {
     html += '<p>No CBT results recorded yet.</p>';
   } else {
@@ -357,6 +361,45 @@ function viewResults() {
   document.getElementById("app").innerHTML = html;
 }
 
+function isolateStudentCoursesAndProfile() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  
+  let mySchool = (student.institution || student.school || "").trim();
+  if (mySchool && !student.institution) {
+    student.institution = mySchool;
+    localStorage.setItem("loggedInStudent", JSON.stringify(student));
+  }
+  
+  if (typeof renderStudentInstitutionBanner === "function") {
+    renderStudentInstitutionBanner();
+  }
+  
+  let allCourses = JSON.parse(localStorage.getItem("courseBank")) || [];
+  let schoolCourses = allCourses.filter(function(c) {
+    if (!c || typeof c !== "object") return false;
+    let cSchool = (c.institution || c.school || "").trim().toLowerCase();
+    return mySchool && cSchool === mySchool.toLowerCase();
+  });
+  
+  let courseSelect = document.getElementById("course");
+  if (courseSelect) {
+    let opts = '<option value="">-- Select Your School Course --</option>';
+    schoolCourses.forEach(function(c) {
+      let title = c.name || c.courseName || "";
+      if (title) opts += '<option value="' + title + '">' + title + '</option>';
+    });
+    courseSelect.innerHTML = opts;
+  }
+  
+  let availBox = document.getElementById("availableCourses");
+  if (availBox) {
+    availBox.innerHTML = schoolCourses.length > 0 ?
+      "<p><b>Available Courses (" + mySchool + "):</b> " + schoolCourses.length + "</p>" :
+      "<p style='color:#666;'>No practice courses added by " + (mySchool || "your school") + " yet.</p>";
+  }
+}
+
   window.addEventListener("load", function() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(function() {});
@@ -364,6 +407,7 @@ function viewResults() {
   if (enforceStudentFirstPasswordChange()) return;
   loadStudentSchoolMemos();
   fixStudentPortalCardFields();
+  isolateStudentCoursesAndProfile();
   updateStudentPremiumBadges();
 });
 </script>
