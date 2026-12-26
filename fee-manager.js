@@ -235,12 +235,12 @@ function saveBursaryBankAccount() {
   let accountNumber = document.getElementById("bursaryAccountNumber").value.trim();
   let accountName = document.getElementById("bursaryAccountName").value.trim();
   let payLink = document.getElementById("bursaryPayLink").value.trim();
-
+  
   if (!school || !bankName || !accountNumber || !accountName) {
     alert("⚠ Please select a school and enter Bank Name, Account Number, and Account Name.");
     return;
   }
-
+  
   let list = getSchoolBankAccounts();
   let existingIdx = list.findIndex(function(b) { return feeSameSchool(b.school, school); });
   let entry = {
@@ -252,13 +252,26 @@ function saveBursaryBankAccount() {
     payLink: payLink,
     updatedAt: new Date().toLocaleDateString()
   };
-
+  
   if (existingIdx !== -1) list[existingIdx] = entry;
   else list.push(entry);
-
-  saveSchoolBankAccounts(list);
-  alert("✅ School bursary bank account saved for " + school + "!");
-  feeManager();
+  
+  let bankJson = JSON.stringify(list);
+  localStorage.setItem(SCHOOL_BANK_KEY, bankJson);
+  
+  function done() {
+    alert("✅ School bursary bank account saved for " + school + "!");
+    feeManager();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(SCHOOL_BANK_KEY).set({
+      data: bankJson,
+      updatedAt: new Date().toISOString()
+    }).then(done).catch(function() { done(); });
+  } else {
+    done();
+  }
 }
 
 function saveNewFeeRecord() {
@@ -351,12 +364,29 @@ function studentFeePortal() {
     window.location.href = "student-login.html";
     return;
   }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc(SCHOOL_BANK_KEY).get(),
+      asooDb.collection("asoo_platform_data").doc(FEE_KEY).get()
+    ]).then(function(docs) {
+      if (docs[0].exists && docs[0].data().data) localStorage.setItem(SCHOOL_BANK_KEY, docs[0].data().data);
+      if (docs[1].exists && docs[1].data().data) localStorage.setItem(FEE_KEY, docs[1].data().data);
+      renderStudentFeePortalView(student);
+    }).catch(function() {
+      renderStudentFeePortalView(student);
+    });
+  } else {
+    renderStudentFeePortalView(student);
+  }
+}
 
+function renderStudentFeePortalView(student) {
   let studentSchool = student.institution || student.school || "";
   let allFees = getFeeRecords();
   let bankList = getSchoolBankAccounts();
   let schoolBank = bankList.find(function(b) { return feeSameSchool(b.school, studentSchool); });
-
+  
   let myFees = allFees.filter(function(f) {
     let matchesStudent =
       (student.email && f.studentEmail && feeSameSchool(f.studentEmail, student.email)) ||
@@ -365,14 +395,18 @@ function studentFeePortal() {
     let matchesSchool = !f.institution || feeSameSchool(f.institution, studentSchool);
     return matchesStudent && matchesSchool;
   });
-
+  
   let totalPaidText = summarizeByCurrency(myFees, "Paid");
   let totalOwedText = summarizeByCurrency(myFees, "Unpaid");
-
-  let html = '<div class="card">';
+  
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(studentSchool, "Official School Fees & Bursary Portal") :
+    "";
+  
+  let html = '<div class="card">' + banner;
   html += '<h2>💰 My School Fees & Receipts</h2>';
   html += '<p><b>Student:</b> ' + student.fullName + ' • <b>Institution:</b> ' + studentSchool + '</p><hr>';
-
+  
   html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:18px;">';
   html += '<h3 style="margin-top:0;color:#003366;">🏦 Official School Payment Account (' + studentSchool + ')</h3>';
   if (schoolBank) {
@@ -386,12 +420,12 @@ function studentFeePortal() {
     html += '<p style="color:#666;">Your school bursary has not uploaded bank account details yet. Please contact your school office.</p>';
   }
   html += '</div>';
-
+  
   html += '<div class="stats-grid" style="margin-bottom:20px;">';
   html += '<div class="stat-card"><h2>' + totalPaidText + '</h2><p>✅ Total Paid</p></div>';
   html += '<div class="stat-card"><h2>' + totalOwedText + '</h2><p>⚠ Balance Owed</p></div>';
   html += '</div>';
-
+  
   if (myFees.length === 0) {
     html += '<p>No school fee invoices assigned to your account yet.</p>';
   } else {
@@ -405,7 +439,7 @@ function studentFeePortal() {
       html += '<p><b>📌 Status:</b> <span style="color:' + color + ';font-weight:bold;">' + f.status + '</span></p>';
       if (f.reference) html += '<p><b>🔖 Reference:</b> ' + f.reference + '</p>';
       html += '<p><b>📅 Date:</b> ' + f.date + '</p>';
-
+      
       if (f.status === "Paid") {
         html += '<br><button onclick="printFeeReceipt(\'' + f.receiptNo + '\')" style="background:#003366;color:white;">🖨 Print Official Receipt</button>';
       } else {
@@ -414,12 +448,11 @@ function studentFeePortal() {
       html += '</div>';
     });
   }
-
+  
   html += '<br><button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 }
-
 function submitStudentFeeProof(receiptNo) {
   let allFees = getFeeRecords();
   let idx = allFees.findIndex(function(f) { return f.receiptNo === receiptNo; });
