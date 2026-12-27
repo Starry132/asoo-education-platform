@@ -479,6 +479,43 @@ function isolateStudentCoursesAndProfile() {
   }
 }
 
+function resolveStudentPassportUrl(student) {
+  if (!student) return "";
+  let direct = student.passport || student.photo || student.profilePic || student.image || student.avatar || "";
+  if (direct && String(direct).indexOf("data:image") === 0) return direct;
+  
+  let emailLow = (student.email || "").trim().toLowerCase();
+  let stuId = (student.studentId || "").trim().toUpperCase();
+  
+  // Check studentProfiles, studentAccounts, studentBank, and applicantBank
+  let pools = []
+    .concat(JSON.parse(localStorage.getItem("studentProfiles")) || [])
+    .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+    .concat(JSON.parse(localStorage.getItem("studentBank")) || [])
+    .concat(JSON.parse(localStorage.getItem("applicantBank")) || []);
+  
+  for (let i = 0; i < pools.length; i++) {
+    let rec = pools[i];
+    if (!rec || typeof rec !== "object") continue;
+    let same =
+      (stuId && (rec.studentId || "").trim().toUpperCase() === stuId) ||
+      (emailLow && (rec.email || "").trim().toLowerCase() === emailLow);
+    if (!same) continue;
+    
+    let foundImg = rec.passport || rec.photo || rec.profilePic || rec.image || rec.avatar || "";
+    if (foundImg && String(foundImg).indexOf("data:image") === 0) return foundImg;
+    
+    if (Array.isArray(rec.documents)) {
+      let docPic = rec.documents.find(function(d) {
+        return d && d.dataUrl && String(d.dataUrl).indexOf("data:image") === 0 &&
+          /passport|photo|picture/i.test(d.name || d.title || "");
+      });
+      if (docPic) return docPic.dataUrl;
+    }
+  }
+  return "";
+}
+
 function printMyStudentIdCard() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
@@ -492,8 +529,15 @@ function printMyStudentIdCard() {
   let mottoText = prof.motto ?
     '<p style="margin:2px 0;font-style:italic;font-size:12px;opacity:0.95;">"' + prof.motto + '"</p>' :
     '';
-  let photoHtml = student.passport ?
-    '<img src="' + student.passport + '" alt="Student Photo" style="width:92px;height:92px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">' :
+  
+  let passportUrl = resolveStudentPassportUrl(student);
+  if (passportUrl && student.passport !== passportUrl) {
+    student.passport = passportUrl;
+    localStorage.setItem("loggedInStudent", JSON.stringify(student));
+  }
+  
+  let photoHtml = passportUrl ?
+    '<img src="' + passportUrl + '" alt="Student Photo" style="width:92px;height:92px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">' :
     '<div style="width:92px;height:92px;border:2px dashed ' + theme + ';border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;">No Passport<br>(Add in My Profile)</div>';
   
   let html = '<div class="card" data-logo-stamped="1">';
@@ -525,19 +569,6 @@ function printMyStudentIdCard() {
   
   document.getElementById("app").innerHTML = html;
 }
-
-  window.addEventListener("load", function() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(function() {});
-  }
-  if (enforceStudentFirstPasswordChange()) return;
-  healLoggedInStudentSchool(function() {
-    loadStudentSchoolMemos();
-    fixStudentPortalCardFields();
-    isolateStudentCoursesAndProfile();
-    updateStudentPremiumBadges();
-  });
-});
 </script>
 
 </body>
