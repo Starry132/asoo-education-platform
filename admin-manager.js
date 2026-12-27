@@ -49,20 +49,32 @@ function viewStudents() {
     allStudents;
   
   let html = '<div class="card">';
-  html += '<h2>👥 Registered Students (Your School Only)</h2>';
+  html += '<h2>👥 Admitted Students (' + students.length + ' • Your School Only)</h2>';
   
   if (students.length === 0) {
-    html += "<p>No students registered for your school yet.</p>";
+    html += "<p>No admitted students in your school yet. Approve pending applicants in <b>Student Applications</b> to move them here.</p>";
   } else {
     for (let i = 0; i < students.length; i++) {
-      let realIndex = allStudents.indexOf(students[i]);
+      let s = students[i];
+      let realIndex = allStudents.indexOf(s);
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      html += "<p><b>Name:</b> " + students[i].fullName + "</p>";
-      if (students[i].studentId) html += "<p><b>Student ID:</b> " + students[i].studentId + "</p>";
-      html += "<p><b>Email:</b> " + students[i].email + "</p>";
-      html += "<p><b>Institution:</b> " + (students[i].institution || students[i].school || "Not Set") + "</p>";
-      html += "<p><b>Department:</b> " + (students[i].department || "General") + "</p>";
-      html += "<p><b>Level:</b> " + (students[i].level || "100 Level") + "</p>";
+      html += "<h3>🎓 " + s.fullName + "</h3>";
+      if (s.studentId) html += "<p><b>Student ID:</b> " + s.studentId + "</p>";
+      if (s.applicantId) html += "<p><b>Application ID:</b> " + s.applicantId + "</p>";
+      html += "<p><b>Email:</b> " + s.email + "</p>";
+      if (s.phone) html += "<p><b>Phone:</b> " + s.phone + "</p>";
+      html += "<p><b>Institution:</b> " + (s.institution || s.school || "Not Set") + "</p>";
+      html += "<p><b>Department:</b> " + (s.department || "General") + "</p>";
+      html += "<p><b>Level / Programme:</b> " + (s.level || s.programme || "100 Level") + "</p>";
+      if (s.temporaryPassword) {
+        html += "<p><b>Generated Password:</b> " + s.temporaryPassword + "</p>";
+        html += '<button onclick="copyAsooCredentials(' +
+          JSON.stringify((s.fullName || "Student") + " (" + (s.institution || s.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
+          JSON.stringify(s.studentId || "").replace(/"/g, "&quot;") + ',' +
+          JSON.stringify(s.email || "").replace(/"/g, "&quot;") + ',' +
+          JSON.stringify(s.temporaryPassword).replace(/"/g, "&quot;") +
+          ')" style="background:#003366;color:white;margin-right:6px;">📋 Copy Login</button>';
+      }
       html += '<button onclick="editStudent(' + realIndex + ')">✏ Edit</button> ';
       html += '<button onclick="deleteStudent(' + realIndex + ')" style="background:red;color:white;">🗑 Delete</button>';
       html += "</div>";
@@ -154,15 +166,21 @@ function reviewStudentApplications() {
   }
   
   let allApplicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  let applicants = typeof filterByActiveSchool === "function" ?
+  let schoolApplicants = typeof filterByActiveSchool === "function" ?
     filterByActiveSchool(allApplicants, "applicantBank") :
     [];
   
+  // Show only Pending or Rejected applications here; Approved students move to 👥 Students
+  let applicants = schoolApplicants.filter(function(a) {
+    return a.status !== "Approved";
+  });
+  
   let html = '<div class="card">';
-  html += '<h2>📝 Student Applications (Your School Only)</h2>';
+  html += '<h2>📝 Pending Student Applications (' + applicants.length + ')</h2>';
+  html += '<p style="color:#666;">Once approved, applicants move automatically into <b>👥 Students</b>.</p><hr>';
   
   if (applicants.length === 0) {
-    html += '<p>No student applications submitted for your school yet.</p>';
+    html += '<p>No pending applications waiting for review. Check <b>👥 Students</b> to view admitted students.</p>';
   } else {
     for (let i = 0; i < applicants.length; i++) {
       let app = applicants[i];
@@ -176,13 +194,11 @@ function reviewStudentApplications() {
       if (app.gender) html += '<p><b>Gender:</b> ' + app.gender + '</p>';
       if (app.dob || app.dateOfBirth) html += '<p><b>Date of Birth:</b> ' + (app.dob || app.dateOfBirth) + '</p>';
       if (app.address) html += '<p><b>Address:</b> ' + app.address + '</p>';
-      if (app.state || app.lga) html += '<p><b>State / LGA:</b> ' + (app.state || "") + ' ' + (app.lga || "") + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
-      if (app.guardianName || app.parentName) {
-        html += '<p><b>Parent / Guardian:</b> ' + (app.guardianName || app.parentName) + ' (' + (app.guardianPhone || app.parentPhone || "") + ')</p>';
+      if (app.appliedAt || app.createdAt || app.date) {
+        html += '<p><b>Submitted On:</b> ' + (app.appliedAt || app.createdAt || app.date) + '</p>';
       }
-      if (app.appliedAt || app.date) html += '<p><b>Submitted On:</b> ' + (app.appliedAt || app.date) + '</p>';
       
       if (Array.isArray(app.documents) && app.documents.length > 0) {
         html += '<div style="background:#f8f9fa;padding:10px;border-radius:8px;margin:8px 0;"><b>📂 Uploaded Documents:</b><ul style="margin:6px 0 0 18px;">';
@@ -200,29 +216,15 @@ function reviewStudentApplications() {
       
       html += '<p><b>Status:</b> <b>' + app.status + '</b></p>';
       
-      if (app.status === "Approved") {
-        html += '<p><b>Student ID:</b> ' + (app.studentId || 'N/A') + '</p>';
-        if (app.temporaryPassword) {
-          html += '<p><b>Generated Password:</b> ' + app.temporaryPassword + '</p>';
-          html += '<button onclick="copyAsooCredentials(' +
-            JSON.stringify((app.fullName || "Student") + " (" + (app.school || "") + ")").replace(/"/g, "&quot;") + ',\'Student ID\',' +
-            JSON.stringify(app.studentId || "").replace(/"/g, "&quot;") + ',' +
-            JSON.stringify(app.email || "").replace(/"/g, "&quot;") + ',' +
-            JSON.stringify(app.temporaryPassword).replace(/"/g, "&quot;") +
-            ')" style="background:#003366;color:white;">📋 Copy Login Details</button>';
-        } else {
-          html += '<p><small style="color:#555;">Student already changed their temporary password.</small></p>';
-        }
-      }
-      
       if (app.status === "Pending") {
-        html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve</button> ';
+        html += '<button onclick="approveApplicant(' + realIndex + ')" style="background:green;color:white;">✅ Approve & Move to Students</button> ';
         html += '<button onclick="rejectApplicant(' + realIndex + ')" style="background:red;color:white;">❌ Reject</button>';
       }
       html += '</div>';
     }
   }
   
+  html += '<button onclick="viewStudents()" style="background:#003366;color:white;">👥 View Admitted Students</button> ';
   html += '<button onclick="location.reload()">⬅ Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
 }
@@ -256,42 +258,47 @@ function approveApplicant(index) {
     return (s.email || "").trim().toLowerCase() === emailLower;
   });
   
+  let studentRecord = {
+    id: Date.now(),
+    applicantId: app.applicantId || "",
+    fullName: app.fullName,
+    email: emailLower,
+    phone: app.phone || "",
+    gender: app.gender || "",
+    dob: app.dob || "",
+    address: app.address || "",
+    institution: schoolName,
+    school: schoolName,
+    department: app.department || "General",
+    programme: app.programme || "",
+    level: app.programme || "100 Level",
+    documents: app.documents || [],
+    parentName: app.parentName || app.guardianName || "",
+    parentPhone: app.parentPhone || app.guardianPhone || "",
+    parentEmail: app.parentEmail || "",
+    studentId: studentId,
+    password: chosenPass,
+    temporaryPassword: app.password ? "" : chosenPass,
+    mustChangePassword: !app.password,
+    role: "Student",
+    status: "Active"
+  };
+  
   if (existingIndex !== -1) {
-    students[existingIndex].studentId = studentId;
-    students[existingIndex].institution = schoolName;
-    students[existingIndex].school = schoolName;
-    students[existingIndex].department = app.department || students[existingIndex].department || "General";
-    students[existingIndex].level = students[existingIndex].level || "100 Level";
-    students[existingIndex].role = "Student";
-    students[existingIndex].status = "Active";
-    students[existingIndex].password = chosenPass;
-    students[existingIndex].mustChangePassword = !app.password;
+    students[existingIndex] = Object.assign(students[existingIndex], studentRecord);
   } else {
-    students.push({
-      id: Date.now(),
-      fullName: app.fullName,
-      email: emailLower,
-      phone: app.phone || "",
-      institution: schoolName,
-      school: schoolName,
-      department: app.department || "General",
-      level: "100 Level",
-      parentName: app.parentName || app.guardianName || "",
-      parentPhone: app.parentPhone || app.guardianPhone || "",
-      parentEmail: app.parentEmail || "",
-      studentId: studentId,
-      password: chosenPass,
-      mustChangePassword: !app.password,
-      role: "Student",
-      status: "Active"
-    });
+    students.push(studentRecord);
   }
   
   localStorage.setItem("applicantBank", JSON.stringify(applicants));
   localStorage.setItem("studentAccounts", JSON.stringify(students));
   
-  alert("✅ Student Approved!\n\nStudent ID: " + studentId + "\nGenerated Password: " + chosenPass);
-  reviewStudentApplications();
+  alert(
+    "✅ Student Approved & Moved to 👥 Students!\n\n" +
+    "Student ID: " + studentId + "\n" +
+    "Generated Password: " + chosenPass
+  );
+  viewStudents();
 }
 
 function rejectApplicant(index) {

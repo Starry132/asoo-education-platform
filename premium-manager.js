@@ -368,23 +368,23 @@ function renderStudentPremiumView(student, data) {
   let schoolIsPro = isSchoolPremium(schoolName);
   
   let html = '<div class="card">';
-  html += '<h2>⭐ My Premium & VIP Access</h2>';
+  html += '<h2>⭐ My Student VIP Access</h2>';
   html += '<p><b>Student:</b> ' + student.fullName + ' • <b>Institution:</b> ' + schoolName + '</p><hr>';
   
   if (active) {
     html += '<div style="background:#d4edda;color:#155724;padding:18px;border-radius:10px;border:2px solid #28a745;margin-bottom:15px;">';
-    html += '<h3 style="margin-top:0;">🎉 Premium VIP Access Active!</h3>';
+    html += '<h3 style="margin-top:0;">🎉 Student VIP Access Active!</h3>';
     if (schoolIsPro) {
-      html += '<p>Your institution (<b>' + schoolName + '</b>) has an active <b>Premium School Subscription</b>.</p>';
+      html += '<p>Your institution (<b>' + schoolName + '</b>) covers VIP access for all enrolled students.</p>';
     } else {
-      html += '<p>Your personal <b>Student Premium Pass</b> is active! You enjoy full VIP access.</p>';
+      html += '<p>Your personal <b>Student VIP Pass</b> is active! You enjoy unlimited Practice CBT, Study Library, and Student Clearance.</p>';
     }
     html += '</div>';
   } else {
     html += '<div style="background:#fff3cd;color:#856404;padding:15px;border-radius:10px;border:2px solid #ffc107;margin-bottom:15px;">';
-    html += '<h3 style="margin-top:0;">🔓 Upgrade to Premium VIP Access</h3>';
+    html += '<h3 style="margin-top:0;">🔓 Upgrade to Student VIP Pass</h3>';
     html += '<p><b>Student VIP Fee:</b> ' + (op.studentPrice || "NGN 2,000 / Term") + '</p>';
-    html += '<p><b>School Subscription Fee:</b> ' + (op.schoolPrice || "NGN 15,000 / Term") + '</p>';
+    html += '<small>Unlocks unlimited Practice CBT, full Study Library access, and Student Clearance.</small>';
     html += '</div>';
     
     html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:15px;">';
@@ -394,7 +394,7 @@ function renderStudentPremiumView(student, data) {
       html += '<p><b>Account Number:</b> <span style="font-size:18px;font-weight:bold;color:#003366;">' + op.accountNumber + '</span></p>';
       html += '<p><b>Account Name:</b> ' + (op.accountName || "") + '</p>';
     } else {
-      html += '<p style="color:#666;">Platform receiving bank account is not set yet. Ask the Developer Admin to save it under Premium Plans.</p>';
+      html += '<p style="color:#666;">Platform receiving bank account is not set yet. Please contact the platform administrator.</p>';
     }
     
     if (op.paystackLink) {
@@ -402,18 +402,14 @@ function renderStudentPremiumView(student, data) {
     }
     
     html += '<hr><h4>📤 Submit Payment Proof After Transfer</h4>';
-    html += '<label><b>Payment Type</b></label><br>';
-    html += '<select id="premPayType">';
-    html += '<option value="Student VIP Pass">Student VIP Pass (' + (op.studentPrice || "NGN 2,000") + ')</option>';
-    html += '<option value="School Subscription">School Subscription (' + (op.schoolPrice || "NGN 15,000") + ')</option>';
-    html += '</select><br><br>';
+    html += '<input type="hidden" id="premPayType" value="Student VIP Pass">';
     html += '<input type="text" id="premSenderName" placeholder="Account Name Used to Send Money"><br><br>';
     html += '<input type="text" id="premPayRef" placeholder="Transaction Reference / Receipt No"><br><br>';
-    html += '<button onclick="submitPremiumPaymentProof()" style="background:#003366;color:white;">✅ Submit Payment for Activation</button>';
+    html += '<button onclick="submitPremiumPaymentProof()" style="background:#003366;color:white;">✅ Submit VIP Payment Proof</button>';
     html += '</div>';
     
     html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:15px;border-radius:10px;margin-bottom:15px;">';
-    html += '<h3 style="margin-top:0;">🔑 Option B: Already Have a Premium PIN?</h3>';
+    html += '<h3 style="margin-top:0;">🔑 Option B: Already Have a VIP PIN?</h3>';
     html += '<input type="text" id="studentPinInput" placeholder="e.g. PREM-123456" style="text-transform:uppercase;"><br><br>';
     html += '<button onclick="activateStudentPremiumPin()" style="background:#28a745;color:white;">⭐ Activate PIN Now</button>';
     html += '</div>';
