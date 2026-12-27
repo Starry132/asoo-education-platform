@@ -520,3 +520,135 @@ function activateStudentPremiumPin() {
   alert("🎉 Congratulations! Your Premium VIP Access is now active!");
   studentPremiumPortal();
 }
+
+/* =========================================
+   SCHOOL ADMIN SUBSCRIPTION UPGRADE PORTAL
+========================================= */
+
+function schoolSubscriptionPortal() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+    alert("You are signed in as Developer Admin. Use ⭐ Premium Plans to manage subscriptions.");
+    return;
+  }
+  
+  let schoolName = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!schoolName) {
+    alert("⚠ School session not detected. Please sign in via School Admin Login.");
+    return;
+  }
+  
+  function renderView(data) {
+    let op = data.ownerPayment || {};
+    let isPro = isSchoolPremium(schoolName);
+    let allStudents = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+    let schoolStudents = allStudents.filter(function(s) {
+      return (s.institution || s.school || "").trim().toLowerCase() === schoolName.toLowerCase();
+    });
+    let maxFree = typeof FREE_SCHOOL_STUDENT_LIMIT === "number" ? FREE_SCHOOL_STUDENT_LIMIT : 3;
+    
+    let banner = typeof buildSchoolBrandBanner === "function" ?
+      buildSchoolBrandBanner(schoolName, "School Plan & Capacity Management") :
+      "";
+    
+    let html = '<div class="card">' + banner;
+    html += '<h2>⭐ School Subscription Upgrade</h2>';
+    html += '<p><b>Institution:</b> ' + schoolName + ' • <b>Enrolled Students:</b> ' + schoolStudents.length + (isPro ? ' (Unlimited Plan)' : ' / ' + maxFree + ' Free Seats') + '</p><hr>';
+    
+    if (isPro) {
+      html += '<div style="background:#d4edda;color:#155724;padding:18px;border-radius:10px;border:2px solid #28a745;margin-bottom:15px;">';
+      html += '<h3 style="margin-top:0;">🎉 School Premium Pro Active!</h3>';
+      html += '<p><b>' + schoolName + '</b> has unlimited student admissions, unlimited Practice CBT exams, full Study Library access, and Student Clearance for all students.</p>';
+      html += '</div>';
+    } else {
+      html += '<div style="background:#fff3cd;color:#856404;padding:15px;border-radius:10px;border:2px solid #ffc107;margin-bottom:15px;">';
+      html += '<h3 style="margin-top:0;">🔓 Unlock Unlimited Students & Full School Features</h3>';
+      html += '<p><b>School Subscription Fee:</b> ' + (op.schoolPrice || "NGN 15,000 / Term") + '</p>';
+      html += '<small>Free Trial allows up to ' + maxFree + ' admitted students. Upgrade to remove the student cap and unlock VIP features for your entire school.</small>';
+      html += '</div>';
+      
+      html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:15px;">';
+      html += '<h3 style="margin-top:0;color:#003366;">🏦 Pay via Bank Transfer</h3>';
+      if (op.bankName && op.accountNumber) {
+        html += '<p><b>Bank Name:</b> ' + op.bankName + '</p>';
+        html += '<p><b>Account Number:</b> <span style="font-size:18px;font-weight:bold;color:#003366;">' + op.accountNumber + '</span></p>';
+        html += '<p><b>Account Name:</b> ' + (op.accountName || "") + '</p>';
+      } else {
+        html += '<p style="color:#666;">Platform receiving bank account is not configured yet. Please contact the Developer Admin.</p>';
+      }
+      
+      if (op.paystackLink) {
+        html += '<br><a href="' + op.paystackLink + '" target="_blank" style="display:inline-block;background:#0ba4db;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">💳 Pay School Subscription Online</a><br>';
+      }
+      
+      html += '<hr><h4>📤 Submit School Payment Proof</h4>';
+      html += '<input type="text" id="schPremSenderName" placeholder="Account Name Used to Send Transfer"><br><br>';
+      html += '<input type="text" id="schPremPayRef" placeholder="Transaction Reference / Receipt No"><br><br>';
+      html += '<button onclick="submitSchoolSubscriptionProof()" style="background:#003366;color:white;">✅ Submit School Subscription Payment</button>';
+      html += '</div>';
+    }
+    
+    html += '<button onclick="location.reload()">🏠 Dashboard</button>';
+    html += '</div>';
+    document.getElementById("app").innerHTML = html;
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem(PREMIUM_KEY, doc.data().data);
+      }
+      renderView(getPremiumData());
+    }).catch(function() {
+      renderView(getPremiumData());
+    });
+  } else {
+    renderView(getPremiumData());
+  }
+}
+
+function submitSchoolSubscriptionProof() {
+  let schoolName = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let adminInfo = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "{}");
+  if (!schoolName) return;
+  
+  let senderName = document.getElementById("schPremSenderName").value.trim();
+  let reference = document.getElementById("schPremPayRef").value.trim();
+  
+  if (!senderName || !reference) {
+    alert("⚠ Please enter the Sender Account Name and Transaction Reference.");
+    return;
+  }
+  
+  let data = getPremiumData();
+  let op = data.ownerPayment || {};
+  
+  data.paymentRequests.push({
+    type: "School Subscription",
+    payerName: adminInfo.adminName || schoolName,
+    payerEmail: adminInfo.adminEmail || "",
+    studentId: adminInfo.schoolId || "",
+    school: schoolName,
+    senderName: senderName,
+    reference: reference,
+    amount: op.schoolPrice || "NGN 15,000 / Term",
+    status: "Pending",
+    date: new Date().toLocaleDateString()
+  });
+  
+  let premJson = JSON.stringify(data);
+  localStorage.setItem(PREMIUM_KEY, premJson);
+  
+  function done() {
+    alert("✅ School Subscription payment proof submitted! Once confirmed by the Developer Admin, unlimited student capacity unlocks automatically.");
+    schoolSubscriptionPortal();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+      data: premJson,
+      updatedAt: new Date().toISOString()
+    }).then(done).catch(function() { done(); });
+  } else {
+    done();
+  }
+}
