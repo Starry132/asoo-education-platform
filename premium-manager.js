@@ -567,7 +567,7 @@ function schoolSubscriptionPortal() {
       html += '</div>';
       
       html += '<div style="background:#f8f9fa;border:2px solid #003366;padding:15px;border-radius:10px;margin-bottom:15px;">';
-      html += '<h3 style="margin-top:0;color:#003366;">🏦 Pay via Bank Transfer</h3>';
+      html += '<h3 style="margin-top:0;color:#003366;">🏦 Option A: Pay via Bank Transfer</h3>';
       if (op.bankName && op.accountNumber) {
         html += '<p><b>Bank Name:</b> ' + op.bankName + '</p>';
         html += '<p><b>Account Number:</b> <span style="font-size:18px;font-weight:bold;color:#003366;">' + op.accountNumber + '</span></p>';
@@ -584,6 +584,12 @@ function schoolSubscriptionPortal() {
       html += '<input type="text" id="schPremSenderName" placeholder="Account Name Used to Send Transfer"><br><br>';
       html += '<input type="text" id="schPremPayRef" placeholder="Transaction Reference / Receipt No"><br><br>';
       html += '<button onclick="submitSchoolSubscriptionProof()" style="background:#003366;color:white;">✅ Submit School Subscription Payment</button>';
+      html += '</div>';
+      
+      html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:15px;border-radius:10px;margin-bottom:15px;">';
+      html += '<h3 style="margin-top:0;">🔑 Option B: Already Have a School Premium PIN?</h3>';
+      html += '<input type="text" id="schoolPinInput" placeholder="e.g. PREM-123456" style="text-transform:uppercase;"><br><br>';
+      html += '<button onclick="activateSchoolPremiumPin()" style="background:#28a745;color:white;">⭐ Activate School PIN Now</button>';
       html += '</div>';
     }
     
@@ -637,6 +643,78 @@ function submitSchoolSubscriptionProof() {
   
   let premJson = JSON.stringify(data);
   localStorage.setItem(PREMIUM_KEY, premJson);
+  
+  function activateSchoolPremiumPin() {
+  let schoolName = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let adminInfo = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "{}");
+  if (!schoolName) return;
+  
+  let enteredPin = document.getElementById("schoolPinInput").value.trim().toUpperCase();
+  if (!enteredPin) {
+    alert("⚠ Please enter your School Premium PIN.");
+    return;
+  }
+  
+  function applyPinActivation() {
+    let data = getPremiumData();
+    let pinObj = data.accessPins.find(function(p) {
+      return (p.pin || "").toUpperCase() === enteredPin;
+    });
+    
+    if (!pinObj) {
+      alert("❌ Invalid Premium PIN. Please check the code and try again.");
+      return;
+    }
+    if (pinObj.used) {
+      alert("❌ This PIN has already been used.");
+      return;
+    }
+    
+    pinObj.used = true;
+    pinObj.usedBy = schoolName + " (" + (adminInfo.adminEmail || adminInfo.schoolId || "School Admin") + ")";
+    pinObj.usedAt = new Date().toLocaleDateString();
+    
+    data.schoolPlans.push({
+      school: schoolName,
+      institution: schoolName,
+      schoolId: adminInfo.schoolId || "",
+      plan: "School Premium Pro",
+      pinUsed: enteredPin,
+      status: "Active",
+      activatedAt: new Date().toLocaleDateString()
+    });
+    
+    let premJson = JSON.stringify(data);
+    localStorage.setItem(PREMIUM_KEY, premJson);
+    
+    function finishPin() {
+      alert("🎉 " + schoolName + " is now upgraded to School Premium Pro with unlimited student capacity!");
+      schoolSubscriptionPortal();
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+        data: premJson,
+        updatedAt: new Date().toISOString()
+      }).then(finishPin).catch(function() { finishPin(); });
+    } else {
+      finishPin();
+    }
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem(PREMIUM_KEY, doc.data().data);
+      }
+      applyPinActivation();
+    }).catch(function() {
+      applyPinActivation();
+    });
+  } else {
+    applyPinActivation();
+  }
+}
   
   function done() {
     alert("✅ School Subscription payment proof submitted! Once confirmed by the Developer Admin, unlimited student capacity unlocks automatically.");
