@@ -1,5 +1,5 @@
 /* =========================================
-   INSTITUTION PROFILE & SCHOOL LOGO/BADGE
+   INSTITUTION PROFILE - PART 1 (LOGO & SIGNATURE)
 ========================================= */
 
 function ipSameSchool(a, b) {
@@ -43,15 +43,15 @@ function institutionProfileManager() {
   if (!mySchool) {
     document.getElementById("app").innerHTML =
       '<div class="card"><h2>🏫 Institution Profile</h2>' +
-      '<p>Sign in as a School Administrator to upload your school logo/badge and update your profile.</p>' +
+      '<p>Sign in as a School Administrator to upload your school logo/badge, official signature, and profile.</p>' +
       '<button onclick="location.reload()">⬅ Dashboard</button></div>';
     return;
   }
   
   var existing = getSchoolBranding(mySchool) || {};
   var html = '<div class="card">';
-  html += '<h2>🏫 Institution Profile & Official Logo/Badge</h2>';
-  html += '<p style="color:#666;">Your logo/badge appears on your Student Portal, Exam Hall, Results, Fee Receipts, Certificates, and Office Dashboards.</p><hr>';
+  html += '<h2>🏫 Institution Profile, Logo & Official Signature</h2>';
+  html += '<p style="color:#666;">Your logo and Registrar/Principal signature stamp automatically onto Student ID Cards, Certificates, Admission Letters, and Fee Receipts.</p><hr>';
   
   if (existing.badge) {
     html += '<div style="text-align:center;margin:12px 0;">';
@@ -63,6 +63,17 @@ function institutionProfileManager() {
   
   html += '<label><b>Upload School Logo / Badge (PNG or JPG)</b></label><br>';
   html += '<input type="file" id="ipLogoFile" accept="image/*" onchange="previewInstitutionLogo(this)"><br><br>';
+  
+  if (existing.signature) {
+    html += '<div style="text-align:center;margin:12px 0;">';
+    html += '<img id="ipSigPreview" src="' + existing.signature + '" style="max-width:180px;height:56px;object-fit:contain;border:1px dashed #003366;border-radius:8px;padding:4px;background:white;"><br>';
+    html += '<small>Current Registrar / Principal Signature</small></div>';
+  } else {
+    html += '<div style="text-align:center;margin:12px 0;"><img id="ipSigPreview" style="display:none;max-width:180px;height:56px;object-fit:contain;border:1px dashed #003366;border-radius:8px;padding:4px;background:white;"></div>';
+  }
+  
+  html += '<label><b>Upload Registrar / Principal Signature (PNG or JPG)</b></label><br>';
+  html += '<input type="file" id="ipSigFile" accept="image/*" onchange="previewInstitutionSignature(this)"><br><br>';
   
   html += '<label><b>School / Institution Name</b></label><br>';
   html += '<input type="text" id="ipSchoolName" value="' + (existing.schoolName || mySchool) + '" readonly><br><br>';
@@ -82,7 +93,7 @@ function institutionProfileManager() {
   html += '<label><b>Brand Theme Color</b></label><br>';
   html += '<input type="color" id="ipThemeColor" value="' + (existing.themeColor || "#003366") + '" style="height:42px;width:90px;"><br><br>';
   
-  html += '<button onclick="saveInstitutionProfile()" style="background:#28a745;color:white;">💾 Save Profile & Logo</button> ';
+  html += '<button onclick="saveInstitutionProfile()" style="background:#28a745;color:white;">💾 Save Profile, Logo & Signature</button> ';
   html += '<button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
   document.getElementById("app").innerHTML = html;
@@ -101,14 +112,55 @@ function previewInstitutionLogo(input) {
   reader.readAsDataURL(input.files[0]);
 }
 
+function previewInstitutionSignature(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = document.getElementById("ipSigPreview");
+    if (img) {
+      img.src = e.target.result;
+      img.style.display = "inline-block";
+    }
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+/* =========================================
+   INSTITUTION PROFILE - PART 2 (SAVE & STAMP)
+========================================= */
+
+function readOptionalProfileImage(inputId, fallbackUrl) {
+  return new Promise(function(resolve, reject) {
+    var inp = document.getElementById(inputId);
+    if (!inp || !inp.files || !inp.files[0]) {
+      resolve(fallbackUrl || "");
+      return;
+    }
+    var file = inp.files[0];
+    if (file.size > 350 * 1024) {
+      reject("Please keep uploaded images under 350 KB so they sync fast across phones.");
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function(e) { resolve(e.target.result || fallbackUrl || ""); };
+    reader.onerror = function() { resolve(fallbackUrl || ""); };
+    reader.readAsDataURL(file);
+  });
+}
+
 function saveInstitutionProfile() {
   var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
   if (!mySchool) return;
   
   var existing = getSchoolBranding(mySchool) || {};
-  var fileInput = document.getElementById("ipLogoFile");
   
-  function commitProfile(badgeDataUrl) {
+  Promise.all([
+    readOptionalProfileImage("ipLogoFile", existing.badge || ""),
+    readOptionalProfileImage("ipSigFile", existing.signature || "")
+  ]).then(function(results) {
+    var badgeDataUrl = results[0];
+    var sigDataUrl = results[1];
+    
     var profiles = getInstitutionProfiles();
     var idx = profiles.findIndex(function(p) {
       return ipSameSchool(p.institution || p.school || p.schoolName, mySchool);
@@ -123,7 +175,8 @@ function saveInstitutionProfile() {
       phone: document.getElementById("ipPhone").value.trim(),
       email: document.getElementById("ipEmail").value.trim(),
       themeColor: document.getElementById("ipThemeColor").value || "#003366",
-      badge: badgeDataUrl || existing.badge || ""
+      badge: badgeDataUrl,
+      signature: sigDataUrl
     };
     
     if (idx !== -1) profiles[idx] = record;
@@ -133,7 +186,7 @@ function saveInstitutionProfile() {
     localStorage.setItem("institutionProfiles", jsonStr);
     
     function done() {
-      alert("✅ School Profile & Logo saved!");
+      alert("✅ School Profile, Logo & Official Signature saved!");
       institutionProfileManager();
     }
     
@@ -145,20 +198,9 @@ function saveInstitutionProfile() {
     } else {
       done();
     }
-  }
-  
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    var file = fileInput.files[0];
-    if (file.size > 350 * 1024) {
-      alert("⚠ Please choose a logo image under 350 KB so it syncs fast across phones.");
-      return;
-    }
-    var reader = new FileReader();
-    reader.onload = function(e) { commitProfile(e.target.result); };
-    reader.readAsDataURL(file);
-  } else {
-    commitProfile("");
-  }
+  }).catch(function(errMsg) {
+    alert("⚠ " + errMsg);
+  });
 }
 
 function renderStudentInstitutionBanner() {
@@ -170,10 +212,6 @@ function renderStudentInstitutionBanner() {
   if (!schoolName) return;
   card.innerHTML = buildSchoolBrandBanner(schoolName, "Official Student Portal");
 }
-
-/* =========================================
-   AUTO-STAMP LOGO ON CERTIFICATES, LETTERS & ID CARDS
-========================================= */
 
 function getSchoolHeaderPrintHtml(schoolName, docTitle) {
   var prof = getSchoolBranding(schoolName) || {};
@@ -226,7 +264,6 @@ function getCurrentContextSchoolName() {
 }
 
 (function() {
-  // Automatically prepend school logo header to pop-up print windows (certificates, letters, transcripts)
   var origOpen = window.open;
   window.open = function(url, name, specs) {
     var win = origOpen.apply(this, arguments);
@@ -234,22 +271,30 @@ function getCurrentContextSchoolName() {
     if (!win || !schoolName) return win;
     
     var prof = getSchoolBranding(schoolName);
-    if (!prof || !prof.badge) return win;
+    if (!prof || (!prof.badge && !prof.signature)) return win;
     
     setTimeout(function() {
       try {
         if (!win.document || !win.document.body) return;
-        if (win.document.body.querySelector('img[src^="data:image"]')) return;
-        var wrapper = win.document.createElement("div");
-        wrapper.innerHTML = getSchoolHeaderPrintHtml(schoolName, "");
-        win.document.body.insertBefore(wrapper, win.document.body.firstChild);
+        if (prof.badge && !win.document.body.querySelector('img[data-asoo-logo="1"]')) {
+          var wrapper = win.document.createElement("div");
+          wrapper.innerHTML = getSchoolHeaderPrintHtml(schoolName, "").replace("<img ", '<img data-asoo-logo="1" ');
+          win.document.body.insertBefore(wrapper, win.document.body.firstChild);
+        }
+        if (prof.signature && !win.document.body.querySelector('img[data-asoo-sig="1"]')) {
+          var sigBox = win.document.createElement("div");
+          sigBox.style.cssText = "margin-top:24px;text-align:right;padding-right:20px;";
+          sigBox.innerHTML =
+            '<img data-asoo-sig="1" src="' + prof.signature + '" style="max-width:160px;height:52px;object-fit:contain;"><br>' +
+            '<span style="border-top:1px solid #333;padding-top:4px;font-size:12px;font-weight:bold;">Registrar / Principal</span>';
+          win.document.body.appendChild(sigBox);
+        }
       } catch (e) {}
     }, 120);
     
     return win;
   };
   
-  // Automatically prepend school logo header to on-screen ID cards & certificates
   window.addEventListener("load", function() {
     var root = document.getElementById("app") || document.getElementById("officeContent") || document.body;
     if (!root) return;
