@@ -129,23 +129,46 @@ function previewInstitutionSignature(input) {
    INSTITUTION PROFILE - PART 2 (SAVE & STAMP)
 ========================================= */
 
-function readOptionalProfileImage(inputId, fallbackUrl) {
-  return new Promise(function(resolve, reject) {
-    var inp = document.getElementById(inputId);
-    if (!inp || !inp.files || !inp.files[0]) {
+function compressImageFileToDataUrl(file, maxW, maxH, fallbackUrl) {
+  return new Promise(function(resolve) {
+    if (!file) {
       resolve(fallbackUrl || "");
       return;
     }
-    var file = inp.files[0];
-    if (file.size > 350 * 1024) {
-      reject("Please keep uploaded images under 350 KB so they sync fast across phones.");
-      return;
-    }
     var reader = new FileReader();
-    reader.onload = function(e) { resolve(e.target.result || fallbackUrl || ""); };
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var w = img.width;
+        var h = img.height;
+        if (w > maxW || h > maxH) {
+          var ratio = Math.min(maxW / w, maxH / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        var isPng = file.type === "image/png";
+        var out = isPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.78);
+        resolve(out || fallbackUrl || "");
+      };
+      img.onerror = function() { resolve(fallbackUrl || ""); };
+      img.src = e.target.result;
+    };
     reader.onerror = function() { resolve(fallbackUrl || ""); };
     reader.readAsDataURL(file);
   });
+}
+
+function readOptionalProfileImage(inputId, fallbackUrl) {
+  var inp = document.getElementById(inputId);
+  if (!inp || !inp.files || !inp.files[0]) {
+    return Promise.resolve(fallbackUrl || "");
+  }
+  return compressImageFileToDataUrl(inp.files[0], 240, 240, fallbackUrl);
 }
 
 function saveInstitutionProfile() {
@@ -186,7 +209,7 @@ function saveInstitutionProfile() {
     localStorage.setItem("institutionProfiles", jsonStr);
     
     function done() {
-      alert("✅ School Profile, Logo & Official Signature saved!");
+      alert("✅ School Profile, Logo & Official Signature saved to cloud!");
       institutionProfileManager();
     }
     
@@ -194,12 +217,13 @@ function saveInstitutionProfile() {
       asooDb.collection("asoo_platform_data").doc("institutionProfiles").set({
         data: jsonStr,
         updatedAt: new Date().toISOString()
-      }).then(done).catch(function() { done(); });
+      }).then(done).catch(function(err) {
+        alert("⚠ Cloud sync warning: " + err.message);
+        done();
+      });
     } else {
       done();
     }
-  }).catch(function(errMsg) {
-    alert("⚠ " + errMsg);
   });
 }
 

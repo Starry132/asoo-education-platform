@@ -380,18 +380,33 @@ function healLoggedInStudentSchool(callback) {
     }
   }
 
-function fixStudentPortalCardFields() {
+function function fixStudentPortalCardFields() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
-  let instEl = document.getElementById("profileInstitution");
-  let lvlEl = document.getElementById("profileLevel");
-  let nameEl = document.getElementById("profileName");
-  let deptEl = document.getElementById("profileDepartment");
   
-  if (nameEl && student.fullName) nameEl.textContent = student.fullName;
-  if (instEl) instEl.textContent = student.institution || student.school || "Not Set";
-  if (deptEl) deptEl.textContent = student.department || "General";
-  if (lvlEl) lvlEl.textContent = student.level || "100 Level";
+  let nameVal = student.fullName || student.name || "Student";
+  let instVal = student.institution || student.school || "Not Set";
+  let deptVal = student.department || "General";
+  let lvlVal = student.level || student.programme || "100 Level";
+  let idVal = student.studentId || "Pending";
+  
+  let nameEl = document.getElementById("profileName");
+  let instEl = document.getElementById("profileInstitution");
+  let deptEl = document.getElementById("profileDepartment");
+  let lvlEl = document.getElementById("profileLevel");
+  let idEl = document.getElementById("profileStudentId");
+  
+  if (nameEl) nameEl.textContent = nameVal;
+  if (instEl) instEl.textContent = instVal;
+  if (deptEl) deptEl.textContent = deptVal;
+  if (lvlEl) lvlEl.textContent = lvlVal;
+  if (idEl) idEl.textContent = idVal;
+  
+  // Also scrub any literal "undefined" text inside #studentProfile
+  let card = document.getElementById("studentProfile");
+  if (card && card.innerHTML.indexOf("undefined") !== -1) {
+    card.innerHTML = card.innerHTML.replace(/undefined/g, "Not Set");
+  }
 }
 
 function viewResults() {
