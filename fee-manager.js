@@ -158,12 +158,23 @@ function feeManager() {
   html += '<button onclick="saveBursaryBankAccount()" style="background:#003366;color:white;">💾 Save School Bank Account</button><br><br>';
   
   if (visibleBanks.length > 0) {
-    visibleBanks.forEach(function(b) {
-      html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:10px;border-radius:8px;margin-bottom:8px;">';
-      html += '<b>🏫 ' + b.school + ':</b> ' + b.bankName + ' • <b>' + b.accountNumber + '</b> (' + b.accountName + ')';
-      html += '</div>';
-    });
-  }
+  visibleBanks.forEach(function(b) {
+    let safeSchool = JSON.stringify(b.school || "").replace(/"/g, "&quot;");
+    html += '<div style="background:#f8f9fa;border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;">';
+    html += '<div><b>🏫 ' + b.school + ':</b> ' + b.bankName + ' • <b>' + b.accountNumber + '</b> (' + b.accountName + ')</div>';
+    html += '<button onclick="editBursaryBankAccount(' + safeSchool + ')" style="background:#003366;color:white;padding:8px 12px;flex-shrink:0;">✏ Edit</button>';
+    html += '</div>';
+  });
+}
+
+html += '<hr><br>';
+html += '<h3>🔍 Verify Receipt by Receipt Number (Anti-Scam Check)</h3>';
+html += '<p style="color:#666;">Enter a student\'s Receipt Number (e.g. RCP-123456) to verify payment authenticity and view the student\'s passport photo.</p>';
+html += '<div style="display:flex;gap:8px;margin-bottom:12px;">';
+html += '<input type="text" id="verifyReceiptInput" placeholder="Enter Receipt No (e.g. RCP-123456)" style="text-transform:uppercase;flex:1;">';
+html += '<button onclick="verifySchoolReceiptByNumber()" style="background:#003366;color:white;">🔍 Verify</button>';
+html += '</div>';
+html += '<div id="receiptVerificationResult"></div>';
   
   html += '<hr><br>';
   html += '<h3>➕ 2. Assign Fee / Record Payment</h3><br>';
@@ -527,4 +538,95 @@ function printFeeReceipt(receiptNo) {
   win.document.close();
   win.focus();
   win.print();
+}
+function editBursaryBankAccount(schoolName) {
+  let list = getSchoolBankAccounts();
+  let found = list.find(function(b) { return feeSameSchool(b.school, schoolName); });
+  if (!found) return;
+  
+  let sel = document.getElementById("bursarySchoolSelect");
+  if (sel) sel.value = found.school;
+  document.getElementById("bursaryBankName").value = found.bankName || "";
+  document.getElementById("bursaryAccountNumber").value = found.accountNumber || "";
+  document.getElementById("bursaryAccountName").value = found.accountName || "";
+  document.getElementById("bursaryPayLink").value = found.payLink || "";
+  
+  document.getElementById("bursaryBankName").focus();
+  alert("✏ Loaded " + found.school + " bank details into the form above. Make your changes and tap Save School Bank Account.");
+}
+
+function resolveReceiptStudentPhoto(fee) {
+  let stuId = (fee.studentId || "").trim().toUpperCase();
+  let emailLow = (fee.studentEmail || "").trim().toLowerCase();
+  let nameLow = (fee.studentName || "").trim().toLowerCase();
+  
+  let pools = []
+    .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+    .concat(JSON.parse(localStorage.getItem("studentBank")) || [])
+    .concat(JSON.parse(localStorage.getItem("applicantBank")) || []);
+  
+  for (let i = 0; i < pools.length; i++) {
+    let rec = pools[i];
+    if (!rec || typeof rec !== "object") continue;
+    let same =
+      (stuId && (rec.studentId || "").trim().toUpperCase() === stuId) ||
+      (emailLow && (rec.email || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (rec.fullName || "").trim().toLowerCase() === nameLow);
+    if (!same) continue;
+    
+    let pic = rec.photo || rec.passport || rec.profilePic || rec.image || "";
+    if (pic && String(pic).indexOf("data:image") === 0) return pic;
+  }
+  return "";
+}
+
+function verifySchoolReceiptByNumber() {
+  let box = document.getElementById("receiptVerificationResult");
+  let code = (document.getElementById("verifyReceiptInput").value || "").trim().toUpperCase();
+  if (!box) return;
+  if (!code) {
+    alert("⚠ Please enter a Receipt Number.");
+    return;
+  }
+  
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let allFees = getFeeRecords();
+  let fee = allFees.find(function(f) {
+    let sameNo = (f.receiptNo || "").trim().toUpperCase() === code;
+    if (!sameNo) return false;
+    if (mySchool && !feeSameSchool(f.institution || f.school, mySchool)) return false;
+    return true;
+  });
+  
+  if (!fee) {
+    box.innerHTML =
+      '<div style="background:#f8d7da;border:2px solid #dc3545;color:#721c24;padding:14px;border-radius:10px;margin-bottom:15px;">' +
+      '<b>❌ FAKE OR UNRECOGNIZED RECEIPT (' + code + ')</b><br>' +
+      '<small>No receipt with this number exists for ' + (mySchool || "your school") + '.</small>' +
+      '</div>';
+    return;
+  }
+  
+  let picUrl = resolveReceiptStudentPhoto(fee);
+  let photoHtml = picUrl ?
+    '<img src="' + picUrl + '" alt="Student Passport" style="width:86px;height:86px;object-fit:cover;border-radius:10px;border:2px solid #003366;flex-shrink:0;">' :
+    '<div style="width:86px;height:86px;border:1px dashed #666;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#555;text-align:center;flex-shrink:0;">No Passport<br>Uploaded</div>';
+  
+  let isPaid = fee.status === "Paid";
+  let borderCol = isPaid ? "#28a745" : "#fd7e14";
+  let badgeHtml = isPaid ?
+    '<span style="color:#28a745;font-weight:bold;">✅ GENUINE & PAID</span>' :
+    '<span style="color:#fd7e14;font-weight:bold;">⏳ FOUND (' + fee.status + ' — NOT YET CONFIRMED PAID)</span>';
+  
+  box.innerHTML =
+    '<div style="background:#f8f9fa;border:2px solid ' + borderCol + ';padding:15px;border-radius:10px;margin-bottom:15px;display:flex;gap:14px;align-items:center;">' +
+    photoHtml +
+    '<div style="font-size:14px;line-height:1.6;">' +
+    '<p style="margin:0;"><b>Verification Status:</b> ' + badgeHtml + '</p>' +
+    '<p style="margin:0;"><b>Receipt No:</b> ' + fee.receiptNo + '</p>' +
+    '<p style="margin:0;"><b>Student:</b> ' + fee.studentName + ' (' + (fee.studentId || fee.studentEmail) + ')</p>' +
+    '<p style="margin:0;"><b>Institution:</b> ' + fee.institution + '</p>' +
+    '<p style="margin:0;"><b>Fee & Amount:</b> ' + fee.title + ' • <b>' + formatMoney(fee.amount, fee.currency || "NGN") + '</b></p>' +
+    '<p style="margin:0;"><b>Reference & Date:</b> ' + (fee.reference || "N/A") + ' • ' + (fee.paidDate || fee.date) + '</p>' +
+    '</div></div>';
 }

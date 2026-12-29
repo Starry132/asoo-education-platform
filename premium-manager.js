@@ -730,3 +730,24 @@ function submitSchoolSubscriptionProof() {
     done();
   }
 }
+window.addEventListener("load", function() {
+  var appRoot = document.getElementById("app");
+  if (!appRoot) return;
+  var obs = new MutationObserver(function() {
+    var bankInp = document.getElementById("ownerBankName");
+    if (!bankInp || document.getElementById("devBankSummaryBox")) return;
+    
+    var data = typeof getPremiumData === "function" ? getPremiumData() : {};
+    var op = data.ownerPayment || {};
+    if (!op.bankName && !op.accountNumber) return;
+    
+    var box = document.createElement("div");
+    box.id = "devBankSummaryBox";
+    box.style.cssText = "background:#eef4fb;border:1px solid #003366;padding:12px;border-radius:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;";
+    box.innerHTML =
+      '<div><b>🏦 Saved Receiving Account:</b> ' + op.bankName + ' • <b>' + op.accountNumber + '</b> (' + (op.accountName || "") + ')</div>' +
+      '<button type="button" onclick="document.getElementById(\'ownerBankName\').focus();document.getElementById(\'ownerBankName\').select();" style="background:#003366;color:white;padding:8px 12px;flex-shrink:0;">✏ Edit</button>';
+    bankInp.parentNode.insertBefore(box, bankInp.previousElementSibling || bankInp);
+  });
+  obs.observe(appRoot, { childList: true, subtree: true });
+});
