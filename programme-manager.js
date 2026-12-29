@@ -164,3 +164,16 @@ window.addEventListener("load", function() {
   });
   obs.observe(appRoot, { childList: true, subtree: true });
 });
+// Auto-insert Programme Manager button into School Admin navigation bar if missing
+window.addEventListener("load", function() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
+  var nav = document.querySelector(".navigation-row");
+  if (!nav || document.getElementById("navProgrammeBtn")) return;
+  
+  var btn = document.createElement("button");
+  btn.id = "navProgrammeBtn";
+  btn.className = "school-private-btn";
+  btn.textContent = "📖 Programme Manager";
+  btn.onclick = programmeManager;
+  nav.appendChild(btn);
+});
