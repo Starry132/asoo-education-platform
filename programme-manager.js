@@ -164,11 +164,17 @@ window.addEventListener("load", function() {
   });
   obs.observe(appRoot, { childList: true, subtree: true });
 });
-// Auto-insert Programme Manager button into School Admin navigation bar if missing
+// Auto-insert Programme Manager button only if one does not already exist in .navigation-row
 window.addEventListener("load", function() {
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
   var nav = document.querySelector(".navigation-row");
   if (!nav || document.getElementById("navProgrammeBtn")) return;
+  
+  var existing = Array.from(nav.querySelectorAll("button")).some(function(b) {
+    return (b.getAttribute("onclick") || "").indexOf("programmeManager") !== -1 ||
+      (b.textContent || "").indexOf("Programme Manager") !== -1;
+  });
+  if (existing) return;
   
   var btn = document.createElement("button");
   btn.id = "navProgrammeBtn";
