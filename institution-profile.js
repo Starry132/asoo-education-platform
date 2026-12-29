@@ -334,3 +334,40 @@ function getCurrentContextSchoolName() {
     obs.observe(root, { childList: true, subtree: true });
   });
 })();
+/* =========================================
+   AUTO-SHOW SCHOOL LOGO BANNER ON SCHOOL ADMIN DASHBOARD
+========================================= */
+
+function renderSchoolAdminDashboardBanner() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return;
+  
+  var appEl = document.getElementById("app");
+  if (!appEl) return;
+  
+  var bannerBox = document.getElementById("schoolAdminBrandBanner");
+  if (!bannerBox) {
+    bannerBox = document.createElement("div");
+    bannerBox.id = "schoolAdminBrandBanner";
+    appEl.insertBefore(bannerBox, appEl.firstChild);
+  }
+  bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
+}
+
+window.addEventListener("load", function() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return;
+  
+  renderSchoolAdminDashboardBanner();
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("institutionProfiles").get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem("institutionProfiles", doc.data().data);
+        renderSchoolAdminDashboardBanner();
+      }
+    }).catch(function() {});
+  }
+});
