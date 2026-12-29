@@ -357,29 +357,26 @@ function renderSchoolAdminDashboardBanner() {
   var badge = prof.badge || "";
   var motto = prof.motto || "";
   
-  // 1. Place logo inside the top blue header bar next to SPECIAL SCIENCE
-  var headerEl = document.querySelector("header, .dashboard-header, .top-bar");
-  if (headerEl && badge && !document.getElementById("headerSchoolBadgeImg")) {
-    var logoWrap = document.createElement("div");
-    logoWrap.id = "headerSchoolBadgeImg";
-    logoWrap.style.cssText = "display:inline-flex;align-items:center;gap:10px;margin-bottom:8px;";
-    logoWrap.innerHTML =
-      '<img src="' + badge + '" alt="School Logo" style="width:58px;height:58px;object-fit:contain;background:white;padding:4px;border-radius:12px;border:2px solid #fff;">' +
-      (motto ? '<span style="color:#fff;font-style:italic;font-size:13px;">"' + motto + '"</span>' : '');
-    headerEl.insertBefore(logoWrap, headerEl.firstChild);
+  // Remove any old bottom banner inside #app
+  var oldBottom = document.getElementById("schoolAdminBrandBanner");
+  if (oldBottom) oldBottom.remove();
+  
+  // Find the top hero header / welcome card container at the very top of the page
+  var topContainer =
+    document.querySelector(".dashboard-header, header, .hero-header, .welcome-banner") ||
+    (document.body && document.body.firstElementChild);
+  
+  if (!topContainer) return;
+  
+  var bannerBox = document.getElementById("topSchoolAdminBrandBanner");
+  if (!bannerBox) {
+    bannerBox = document.createElement("div");
+    bannerBox.id = "topSchoolAdminBrandBanner";
+    bannerBox.style.cssText = "margin-bottom:12px;";
+    topContainer.insertBefore(bannerBox, topContainer.firstChild);
   }
   
-  // 2. Also render full school brand banner at top of #app
-  var appEl = document.getElementById("app");
-  if (appEl) {
-    var bannerBox = document.getElementById("schoolAdminBrandBanner");
-    if (!bannerBox) {
-      bannerBox = document.createElement("div");
-      bannerBox.id = "schoolAdminBrandBanner";
-      appEl.insertBefore(bannerBox, appEl.firstChild);
-    }
-    bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
-  }
+  bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
 }
 
 (function initSchoolAdminLogoSync() {
