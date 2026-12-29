@@ -156,7 +156,7 @@ function printApplicantAdmissionLetter(applicantId) {
   document.body.innerHTML = html;
 }
 /* =========================================
-   APPLICANT MANAGER - PART 2A (SCHOOL-ISOLATED FORM)
+   APPLICANT MANAGER - PART 2A (SEPARATE PROGRAMME & LEVEL)
 ========================================= */
 
 function appSameSchool(a, b) {
@@ -193,10 +193,23 @@ function publicApplicantRegistration() {
   html += '<select id="applicantInstitution" onchange="onApplicantSchoolChange()"></select><br><br>';
   
   html += '<label><b>Department</b></label><br><br>';
-  html += '<select id="applicantDepartment" onchange="loadApplicantProgrammes()"></select><br><br>';
+  html += '<select id="applicantDepartment"></select><br><br>';
   
-  html += '<label><b>Programme / Level</b></label><br><br>';
-  html += '<select id="applicantProgramme"></select><br><br>';
+  html += '<label><b>Programme</b></label><br><br>';
+  html += '<select id="applicantProgramme">';
+  html += '<option value="">-- Select Programme --</option>';
+  html += '<option value="B.Sc. / Degree">B.Sc. / Degree</option>';
+  html += '<option value="HND (Higher National Diploma)">HND (Higher National Diploma)</option>';
+  html += '<option value="ND (National Diploma)">ND (National Diploma)</option>';
+  html += '<option value="NCE">NCE</option>';
+  html += '<option value="Pre-ND / Remedial">Pre-ND / Remedial</option>';
+  html += '<option value="Senior Secondary">Senior Secondary</option>';
+  html += '<option value="Junior Secondary">Junior Secondary</option>';
+  html += '<option value="Primary">Primary</option>';
+  html += '</select><br><br>';
+  
+  html += '<label><b>Level / Class</b></label><br><br>';
+  html += '<select id="applicantLevel"></select><br><br>';
   
   html += '<h3>📂 Required School Documents</h3><br>';
   html += '<div id="applicantDocsContainer"><p style="color:#666;">Select an Institution / School above to load its required documents.</p></div>';
@@ -232,7 +245,7 @@ function publicApplicantRegistration() {
 
 function onApplicantSchoolChange() {
   loadApplicantDepartments();
-  loadApplicantProgrammes();
+  loadApplicantLevels();
   refreshApplicantDocumentsBox();
 }
 
@@ -299,13 +312,13 @@ function loadApplicantDepartments() {
   deptSelect.innerHTML = options;
 }
 
-function loadApplicantProgrammes() {
-  let progSelect = document.getElementById("applicantProgramme");
-  if (!progSelect) return;
+function loadApplicantLevels() {
+  let lvlSelect = document.getElementById("applicantLevel");
+  if (!lvlSelect) return;
   
   let selectedSchool = document.getElementById("applicantInstitution").value;
   if (!selectedSchool) {
-    progSelect.innerHTML = '<option value="">-- Select School First --</option>';
+    lvlSelect.innerHTML = '<option value="">-- Select School First --</option>';
     return;
   }
   
@@ -315,19 +328,18 @@ function loadApplicantProgrammes() {
     return appSameSchool(lvlSchool, selectedSchool);
   });
   
-  let options = '<option value="">-- Select Programme / Level --</option>';
+  let options = '<option value="">-- Select Level / Class --</option>';
   if (schoolLevels.length > 0) {
     schoolLevels.forEach(function(lvl) {
       let name = lvl.name || lvl.levelName || "";
       if (name) options += '<option value="' + name + '">' + name + '</option>';
     });
   } else {
-    let defaults = ["ND (National Diploma)", "HND (Higher National Diploma)", "B.Sc. / Degree", "NCE", "100 Level"];
-    defaults.forEach(function(p) {
-      options += '<option value="' + p + '">' + p + '</option>';
+    ["100 Level", "200 Level", "300 Level", "400 Level", "JSS 1", "SS 1"].forEach(function(l) {
+      options += '<option value="' + l + '">' + l + '</option>';
     });
   }
-  progSelect.innerHTML = options;
+  lvlSelect.innerHTML = options;
 }
 /* =========================================
    APPLICANT MANAGER - PART 2B (FILE UPLOAD & CLOUD SAVE)
@@ -379,6 +391,7 @@ function submitPublicApplicant() {
   let school = document.getElementById("applicantInstitution").value;
   let department = document.getElementById("applicantDepartment").value;
   let programme = document.getElementById("applicantProgramme").value;
+  let level = document.getElementById("applicantLevel").value || "100 Level";
   
   if (!fullName || !email || !school || !department) {
     alert("⚠ Please fill in Full Name, Email, Institution, and Department.");
@@ -407,6 +420,7 @@ function submitPublicApplicant() {
       institution: school,
       department: department,
       programme: programme,
+      level: level,
       documents: uploadedDocs,
       status: "Pending",
       createdAt: new Date().toLocaleDateString()
