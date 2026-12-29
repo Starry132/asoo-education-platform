@@ -156,7 +156,7 @@ function printApplicantAdmissionLetter(applicantId) {
   document.body.innerHTML = html;
 }
 /* =========================================
-   APPLICANT MANAGER - PART 2A (SEPARATE PROGRAMME & LEVEL)
+   APPLICANT MANAGER - PART 2A (SCHOOL PROGRAMMES & LEVELS)
 ========================================= */
 
 function appSameSchool(a, b) {
@@ -193,20 +193,10 @@ function publicApplicantRegistration() {
   html += '<select id="applicantInstitution" onchange="onApplicantSchoolChange()"></select><br><br>';
   
   html += '<label><b>Department</b></label><br><br>';
-  html += '<select id="applicantDepartment"></select><br><br>';
+  html += '<select id="applicantDepartment" onchange="loadApplicantProgrammes()"></select><br><br>';
   
   html += '<label><b>Programme</b></label><br><br>';
-  html += '<select id="applicantProgramme">';
-  html += '<option value="">-- Select Programme --</option>';
-  html += '<option value="B.Sc. / Degree">B.Sc. / Degree</option>';
-  html += '<option value="HND (Higher National Diploma)">HND (Higher National Diploma)</option>';
-  html += '<option value="ND (National Diploma)">ND (National Diploma)</option>';
-  html += '<option value="NCE">NCE</option>';
-  html += '<option value="Pre-ND / Remedial">Pre-ND / Remedial</option>';
-  html += '<option value="Senior Secondary">Senior Secondary</option>';
-  html += '<option value="Junior Secondary">Junior Secondary</option>';
-  html += '<option value="Primary">Primary</option>';
-  html += '</select><br><br>';
+  html += '<select id="applicantProgramme"></select><br><br>';
   
   html += '<label><b>Level / Class</b></label><br><br>';
   html += '<select id="applicantLevel"></select><br><br>';
@@ -225,10 +215,11 @@ function publicApplicantRegistration() {
       asooDb.collection("asoo_platform_data").doc("schools").get(),
       asooDb.collection("asoo_platform_data").doc("institutionBank").get(),
       asooDb.collection("asoo_platform_data").doc("departmentBank").get(),
+      asooDb.collection("asoo_platform_data").doc("programmeBank").get(),
       asooDb.collection("asoo_platform_data").doc("levelBank").get(),
       asooDb.collection("asoo_platform_data").doc("documentBank").get()
     ]).then(function(docs) {
-      let keys = ["schools", "institutionBank", "departmentBank", "levelBank", "documentBank"];
+      let keys = ["schools", "institutionBank", "departmentBank", "programmeBank", "levelBank", "documentBank"];
       docs.forEach(function(d, idx) {
         if (d.exists && d.data().data) {
           localStorage.setItem(keys[idx], d.data().data);
@@ -245,6 +236,7 @@ function publicApplicantRegistration() {
 
 function onApplicantSchoolChange() {
   loadApplicantDepartments();
+  loadApplicantProgrammes();
   loadApplicantLevels();
   refreshApplicantDocumentsBox();
 }
@@ -310,6 +302,32 @@ function loadApplicantDepartments() {
     }
   });
   deptSelect.innerHTML = options;
+}
+
+function loadApplicantProgrammes() {
+  let progSelect = document.getElementById("applicantProgramme");
+  if (!progSelect) return;
+  
+  let selectedSchool = document.getElementById("applicantInstitution").value;
+  let selectedDept = document.getElementById("applicantDepartment") ? document.getElementById("applicantDepartment").value : "";
+  if (!selectedSchool) {
+    progSelect.innerHTML = '<option value="">-- Select School First --</option>';
+    return;
+  }
+  
+  let programmes = JSON.parse(localStorage.getItem("programmeBank")) || [];
+  let schoolProgs = programmes.filter(function(p) {
+    if (!p || !p.name) return false;
+    if (!appSameSchool(p.institution || p.school, selectedSchool)) return false;
+    if (!selectedDept || !p.department || p.department === "All Departments") return true;
+    return appSameSchool(p.department, selectedDept);
+  });
+  
+  let options = '<option value="">-- Select Programme --</option>';
+  schoolProgs.forEach(function(p) {
+    options += '<option value="' + p.name + '">' + p.name + '</option>';
+  });
+  progSelect.innerHTML = options;
 }
 
 function loadApplicantLevels() {

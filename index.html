@@ -50,6 +50,7 @@
       <p><b>👤 Name:</b> <span id="profileName">Guest</span></p>
       <p><b>🏫 Institution:</b> <span id="profileInstitution">Not Set</span></p>
       <p><b>🎓 Department:</b> <span id="profileDepartment">Not Set</span></p>
+      <p><b>📖 Programme:</b> <span id="profileProgramme">Not Set</span></p>
       <p><b>📚 Level:</b> <span id="profileLevel">Not Set</span></p>
       <p><b>👨 Parent/Guardian:</b> <span id="profileParentName">Not Set</span></p>
       <p><b>📞 Parent Phone:</b> <span id="profileParentPhone">Not Set</span></p>
@@ -103,7 +104,7 @@
       👤 My Profile
     </button>
 
-<button
+    <button
       onclick="printMyStudentIdCard()"
       style="width:100%;padding:15px;font-size:18px;background:#003366;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
       🪪 Print My Student ID Card
@@ -158,37 +159,35 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-sync.js"></script>
-<script src="school-guard.js"></script>
-
-<script src="script.js"></script>
-<script src="offline-cbt.js"></script>
-<script src="library.js"></script>
-<script src="institution-profile.js"></script>
-<script src="student-profile.js"></script>
-<script src="fee-manager.js"></script>
-<script src="clearance-manager.js"></script>
-<script src="premium-manager.js"></script>
-<script src="premium-gate.js"></script>
-<script src="exam-batch-manager.js"></script>
-
+<script src="firebase-sync.js?v=11"></script>
+<script src="school-guard.js?v=11"></script>
+<script src="script.js?v=11"></script>
+<script src="offline-cbt.js?v=11"></script>
+<script src="library.js?v=11"></script>
+<script src="institution-profile.js?v=11"></script>
+<script src="student-profile.js?v=11"></script>
+<script src="fee-manager.js?v=11"></script>
+<script src="clearance-manager.js?v=11"></script>
+<script src="premium-manager.js?v=11"></script>
+<script src="premium-gate.js?v=11"></script>
+<script src="exam-batch-manager.js?v=11"></script>
 <script>
   function loadStudentSchoolMemos() {
-    let student = JSON.parse(localStorage.getItem("loggedInStudent")) || {};
+    let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null") || {};
     let schoolName = (student.institution || student.school || "").trim().toLowerCase();
     let memos = JSON.parse(localStorage.getItem("officeMemos")) || [];
     let listDiv = document.getElementById("studentMemosList");
     if (!listDiv) return;
-
+    
     let schoolMemos = memos.filter(function(m) {
       return (m.school || "").trim().toLowerCase() === schoolName;
     });
-
+    
     if (schoolMemos.length === 0) {
       listDiv.innerHTML = "<p style='color:#666;margin:0;'>No official memos from your school yet.</p>";
       return;
     }
-
+    
     let html = "";
     for (let i = schoolMemos.length - 1; i >= 0; i--) {
       let m = schoolMemos[i];
@@ -200,7 +199,7 @@
     }
     listDiv.innerHTML = html;
   }
-
+  
   function updateStudentPremiumBadges() {
     if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) {
       return;
@@ -210,15 +209,15 @@
     if (typeof isStudentPremium === "function" && isStudentPremium(student)) {
       return;
     }
-
+    
     let badgeHtml =
       ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:bold;vertical-align:middle;">🔒 Premium</span>';
-
+    
     let clearanceBtn = document.getElementById("studentClearanceBtn");
     if (clearanceBtn) {
       clearanceBtn.innerHTML = "🎓 Student Clearance" + badgeHtml;
     }
-
+    
     let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
     let email = (student.email || "").trim().toLowerCase();
     let name = (student.fullName || "").trim().toLowerCase();
@@ -228,7 +227,7 @@
         (r.student || "").trim().toLowerCase() === name
       );
     }).length;
-
+    
     let cbtLimit = typeof FREE_STUDENT_CBT_LIMIT === "number" ? FREE_STUDENT_CBT_LIMIT : 1;
     let testBtn = document.getElementById("startTestBtn");
     if (testBtn && taken >= cbtLimit) {
@@ -236,138 +235,149 @@
       testBtn.innerHTML = "📝 Start Test" + badgeHtml;
     }
   }
-
-function enforceStudentFirstPasswordChange() {
-  let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!active || !active.mustChangePassword) return false;
   
-  let appBox = document.getElementById("app");
-  if (!appBox) return false;
-  
-  let html = '<div class="card">';
-  html += '<h2>🔒 Change Your Generated Password</h2>';
-  html += '<p>Welcome, <b>' + (active.fullName || "Student") + '</b>. Replace your temporary password with your own private password before opening your portal.</p><br>';
-  html += '<label><b>New Password</b></label><br><br>';
-  html += '<input type="password" id="newStudentPass" placeholder="At least 6 characters"><br><br>';
-  html += '<label><b>Confirm New Password</b></label><br><br>';
-  html += '<input type="password" id="confirmStudentPass" placeholder="Re-enter new password"><br><br>';
-  html += '<button onclick="saveChangedStudentPassword()" style="background:#28a745;color:white;padding:14px 20px;">💾 Save Password & Continue</button>';
-  html += '</div>';
-  
-  appBox.innerHTML = html;
-  return true;
-}
-
-function saveChangedStudentPassword() {
-  let p1 = document.getElementById("newStudentPass").value.trim();
-  let p2 = document.getElementById("confirmStudentPass").value.trim();
-  
-  if (p1.length < 6) {
-    alert("⚠ Password must be at least 6 characters.");
-    return;
-  }
-  if (p1 !== p2) {
-    alert("⚠ Passwords do not match.");
-    return;
+  function enforceStudentFirstPasswordChange() {
+    let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+    if (!active || !active.mustChangePassword) return false;
+    
+    let appBox = document.getElementById("app");
+    if (!appBox) return false;
+    
+    let html = '<div class="card">';
+    html += '<h2>🔒 Change Your Generated Password</h2>';
+    html += '<p>Welcome, <b>' + (active.fullName || "Student") + '</b>. Replace your temporary password with your own private password before opening your portal.</p><br>';
+    html += '<label><b>New Password</b></label><br><br>';
+    html += '<input type="password" id="newStudentPass" placeholder="At least 6 characters"><br><br>';
+    html += '<label><b>Confirm New Password</b></label><br><br>';
+    html += '<input type="password" id="confirmStudentPass" placeholder="Re-enter new password"><br><br>';
+    html += '<button onclick="saveChangedStudentPassword()" style="background:#28a745;color:white;padding:14px 20px;">💾 Save Password & Continue</button>';
+    html += '</div>';
+    
+    appBox.innerHTML = html;
+    return true;
   }
   
-  let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!active) return;
-  
-  let emailLow = (active.email || "").trim().toLowerCase();
-  let stuId = (active.studentId || "").trim().toUpperCase();
-  
-  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
-  students.forEach(function(s) {
-    let sameEmail = emailLow && (s.email || "").trim().toLowerCase() === emailLow;
-    let sameId = stuId && (s.studentId || "").trim().toUpperCase() === stuId;
-    if (sameEmail || sameId) {
-      s.password = p1;
-      s.mustChangePassword = false;
+  function saveChangedStudentPassword() {
+    let p1 = document.getElementById("newStudentPass").value.trim();
+    let p2 = document.getElementById("confirmStudentPass").value.trim();
+    
+    if (p1.length < 6) {
+      alert("⚠ Password must be at least 6 characters.");
+      return;
     }
-  });
-  localStorage.setItem("studentAccounts", JSON.stringify(students));
-  
-  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  applicants.forEach(function(a) {
-    let sameEmail = emailLow && (a.email || "").trim().toLowerCase() === emailLow;
-    let sameId = stuId && (a.studentId || "").trim().toUpperCase() === stuId;
-    if (sameEmail || sameId) {
-      a.temporaryPassword = "";
-      a.mustChangePassword = false;
+    if (p1 !== p2) {
+      alert("⚠ Passwords do not match.");
+      return;
     }
-  });
-  localStorage.setItem("applicantBank", JSON.stringify(applicants));
+    
+    let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+    if (!active) return;
+    
+    let emailLow = (active.email || "").trim().toLowerCase();
+    let stuId = (active.studentId || "").trim().toUpperCase();
+    
+    let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+    students.forEach(function(s) {
+      let sameEmail = emailLow && (s.email || "").trim().toLowerCase() === emailLow;
+      let sameId = stuId && (s.studentId || "").trim().toUpperCase() === stuId;
+      if (sameEmail || sameId) {
+        s.password = p1;
+        s.mustChangePassword = false;
+      }
+    });
+    let stuJson = JSON.stringify(students);
+    localStorage.setItem("studentAccounts", stuJson);
+    
+    let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+    applicants.forEach(function(a) {
+      let sameEmail = emailLow && (a.email || "").trim().toLowerCase() === emailLow;
+      let sameId = stuId && (a.studentId || "").trim().toUpperCase() === stuId;
+      if (sameEmail || sameId) {
+        a.temporaryPassword = "";
+        a.mustChangePassword = false;
+      }
+    });
+    let appJson = JSON.stringify(applicants);
+    localStorage.setItem("applicantBank", appJson);
+    
+    active.password = p1;
+    active.mustChangePassword = false;
+    localStorage.setItem("loggedInStudent", JSON.stringify(active));
+    
+    function donePass() {
+      alert("✅ Password updated! Opening your Student Portal.");
+      location.reload();
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc("studentAccounts").set({ data: stuJson, updatedAt: new Date().toISOString() }),
+        asooDb.collection("asoo_platform_data").doc("applicantBank").set({ data: appJson, updatedAt: new Date().toISOString() })
+      ]).then(donePass).catch(function() { donePass(); });
+    } else {
+      donePass();
+    }
+  }
   
-  active.password = p1;
-  active.mustChangePassword = false;
-  localStorage.setItem("loggedInStudent", JSON.stringify(active));
-  
-  alert("✅ Password updated! Opening your Student Portal.");
-  location.reload();
-}
-
-function healLoggedInStudentSchool(callback) {
+  function healLoggedInStudentSchool(callback) {
     let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
     if (!student) {
       if (callback) callback();
       return;
     }
-
+    
     function applyRepair() {
       let emailLow = (student.email || "").trim().toLowerCase();
       let stuId = (student.studentId || student.admissionNumber || "").trim().toUpperCase();
       let nameLow = (student.fullName || "").trim().toLowerCase();
-
+      
       let sources = []
         .concat(JSON.parse(localStorage.getItem("applicantBank")) || [])
         .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
         .concat(JSON.parse(localStorage.getItem("studentBank")) || []);
-
+      
       let match = sources.find(function(rec) {
         if (!rec || typeof rec !== "object") return false;
-        let hasSchool = !!(rec.institution || rec.school);
-        if (!hasSchool) return false;
         return (
           (stuId && ((rec.studentId || "").trim().toUpperCase() === stuId || (rec.admissionNumber || "").trim().toUpperCase() === stuId)) ||
           (emailLow && (rec.email || "").trim().toLowerCase() === emailLow) ||
           (nameLow && (rec.fullName || "").trim().toLowerCase() === nameLow)
         );
       });
-
+      
       let repairedSchool = (student.institution || student.school || (match && (match.institution || match.school)) || "").trim();
       if (!repairedSchool) {
         let schools = (JSON.parse(localStorage.getItem("schools")) || []).filter(function(s) { return s.status === "Approved"; });
         if (schools.length === 1) repairedSchool = schools[0].name;
       }
-
-      let changed = false;
-      if (repairedSchool && student.institution !== repairedSchool) {
+      
+      if (repairedSchool) {
         student.institution = repairedSchool;
         student.school = repairedSchool;
-        changed = true;
       }
       if (match) {
-        if (!student.department && match.department) { student.department = match.department; changed = true; }
-        if (!student.level && (match.level || match.programme)) { student.level = match.level || match.programme; changed = true; }
-        if (!student.passport && match.passport) { student.passport = match.passport; changed = true; }
-        if (!student.studentId && match.studentId) { student.studentId = match.studentId; changed = true; }
+        if (!student.fullName && match.fullName) student.fullName = match.fullName;
+        if (!student.department && match.department) student.department = match.department;
+        if (!student.programme && match.programme) student.programme = match.programme;
+        if (!student.level && match.level) student.level = match.level;
+        if (!student.photo && (match.photo || match.passport)) student.photo = match.photo || match.passport;
+        if (!student.passport && (match.passport || match.photo)) student.passport = match.passport || match.photo;
+        if (!student.studentId && match.studentId) student.studentId = match.studentId;
       }
-
-      if (changed) {
-        localStorage.setItem("loggedInStudent", JSON.stringify(student));
-      }
+      
+      localStorage.setItem("loggedInStudent", JSON.stringify(student));
       if (callback) callback();
     }
-
+    
     if (typeof asooDb !== "undefined" && asooDb) {
       Promise.all([
         asooDb.collection("asoo_platform_data").doc("applicantBank").get(),
         asooDb.collection("asoo_platform_data").doc("studentAccounts").get(),
         asooDb.collection("asoo_platform_data").doc("institutionProfiles").get(),
-        asooDb.collection("asoo_platform_data").doc("schools").get()
+        asooDb.collection("asoo_platform_data").doc("schools").get(),
+        asooDb.collection("asoo_platform_data").doc("courseBank").get()
       ]).then(function(docs) {
-        let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools"];
+        let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools", "courseBank"];
         docs.forEach(function(d, idx) {
           if (d.exists && d.data().data) localStorage.setItem(keys[idx], d.data().data);
         });
@@ -379,15 +389,15 @@ function healLoggedInStudentSchool(callback) {
       applyRepair();
     }
   }
-
-function fixStudentPortalCardFields() {
+  function fixStudentPortalCardFields() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
   
   let nameVal = student.fullName || student.name || "Student";
   let instVal = student.institution || student.school || "Not Set";
   let deptVal = student.department || "General";
-  let lvlVal = student.level || student.programme || "100 Level";
+  let progVal = student.programme || "General";
+  let lvlVal = student.level || "100 Level";
   let pName = student.parentName || "Not Set";
   let pPhone = student.parentPhone || "Not Set";
   let pEmail = student.parentEmail || "Not Set";
@@ -395,6 +405,7 @@ function fixStudentPortalCardFields() {
   let nameEl = document.getElementById("profileName");
   let instEl = document.getElementById("profileInstitution");
   let deptEl = document.getElementById("profileDepartment");
+  let progEl = document.getElementById("profileProgramme");
   let lvlEl = document.getElementById("profileLevel");
   let pNameEl = document.getElementById("profileParentName");
   let pPhoneEl = document.getElementById("profileParentPhone");
@@ -403,6 +414,7 @@ function fixStudentPortalCardFields() {
   if (nameEl) nameEl.textContent = nameVal;
   if (instEl) instEl.textContent = instVal;
   if (deptEl) deptEl.textContent = deptVal;
+  if (progEl) progEl.textContent = progVal;
   if (lvlEl) lvlEl.textContent = lvlVal;
   if (pNameEl) pNameEl.textContent = pName;
   if (pPhoneEl) pPhoneEl.textContent = pPhone;
@@ -534,130 +546,106 @@ function resolveStudentPassportUrl(student) {
   }
   return "";
 }
-
 function printMyStudentIdCard() {
-  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!student) return;
+    let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+    if (!student) return;
 
-  let schoolName = (student.institution || student.school || "ASOO Education Platform").trim();
-  let prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(schoolName) || {}) : {};
-  let theme = prof.themeColor || "#003366";
-  let logoImg = prof.badge ?
-    '<img src="' + prof.badge + '" alt="School Logo" style="width:68px;height:68px;object-fit:contain;background:white;padding:4px;border-radius:10px;">' :
-    '';
-  let mottoText = prof.motto ?
-    '<p style="margin:2px 0;font-style:italic;font-size:12px;opacity:0.95;">"' + prof.motto + '"</p>' :
-    '';
+    let schoolName = (student.institution || student.school || "ASOO Education Platform").trim();
+    let prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(schoolName) || {}) : {};
+    let theme = prof.themeColor || "#003366";
+    let logoImg = prof.badge
+      ? '<img src="' + prof.badge + '" alt="School Logo" style="width:68px;height:68px;object-fit:contain;background:white;padding:4px;border-radius:10px;">'
+      : '';
+    let mottoText = prof.motto
+      ? '<p style="margin:2px 0;font-style:italic;font-size:12px;opacity:0.95;">"' + prof.motto + '"</p>'
+      : '';
 
-  let passportUrl = resolveStudentPassportUrl(student);
-  if (passportUrl && student.passport !== passportUrl) {
-    student.passport = passportUrl;
-    localStorage.setItem("loggedInStudent", JSON.stringify(student));
-  }
-
-  let programmeVal = (student.programme || "").trim();
-  if (!programmeVal) {
-    let emailLow = (student.email || "").trim().toLowerCase();
-    let stuId = (student.studentId || "").trim().toUpperCase();
-    let pools = []
-      .concat(JSON.parse(localStorage.getItem("applicantBank")) || [])
-      .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
-      .concat(JSON.parse(localStorage.getItem("studentBank")) || []);
-    let foundRec = pools.find(function(r) {
-      return r && r.programme && (
-        (stuId && (r.studentId || "").trim().toUpperCase() === stuId) ||
-        (emailLow && (r.email || "").trim().toLowerCase() === emailLow)
-      );
-    });
-    if (foundRec) {
-      programmeVal = foundRec.programme;
-      student.programme = programmeVal;
+    let passportUrl = resolveStudentPassportUrl(student);
+    if (passportUrl && student.passport !== passportUrl) {
+      student.passport = passportUrl;
       localStorage.setItem("loggedInStudent", JSON.stringify(student));
     }
+
+    let photoHtml = passportUrl
+      ? '<img src="' + passportUrl + '" alt="Student Photo" style="width:94px;height:94px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">'
+      : '<div style="width:94px;height:94px;border:2px dashed ' + theme + ';border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;">No Passport<br>(Add in My Profile)</div>';
+
+    let contactLine = [prof.address, prof.phone, prof.email].filter(Boolean).join(" • ") || "Contact School Registry Office";
+    let guardianLine = student.parentName
+      ? student.parentName + (student.parentPhone ? " (" + student.parentPhone + ")" : "")
+      : (student.phone || "On File at Registry");
+
+    let schoolSigImg = prof.signature && String(prof.signature).indexOf("data:image") === 0
+      ? '<img src="' + prof.signature + '" style="max-width:120px;height:38px;object-fit:contain;display:block;margin:0 auto 2px auto;">'
+      : '<div style="height:38px;"></div>';
+
+    let html = '<div class="card" data-logo-stamped="1">';
+    html += '<style>@media print { body * { visibility: hidden; } #idCardSheet, #idCardSheet * { visibility: visible; } #idCardSheet { position: absolute; left: 0; top: 0; width: 100%; } .no-print-btn { display: none !important; } }</style>';
+    html += '<div id="idCardSheet" style="max-width:460px;margin:0 auto;">';
+
+    html += '<p class="no-print-btn" style="text-align:center;font-weight:bold;color:#555;margin-bottom:6px;">FRONT SIDE</p>';
+    html += '<div style="border:3px solid ' + theme + ';border-radius:14px;overflow:hidden;background:white;margin-bottom:22px;">';
+    html += '<div style="background:' + theme + ';color:white;padding:14px;text-align:center;">';
+    html += logoImg;
+    html += '<h3 style="margin:6px 0 2px 0;color:white;">' + schoolName.toUpperCase() + '</h3>';
+    html += mottoText;
+    html += '<div style="background:rgba(255,255,255,0.2);display:inline-block;padding:3px 12px;border-radius:12px;font-size:12px;font-weight:bold;margin-top:4px;">OFFICIAL STUDENT IDENTITY CARD</div>';
+    html += '</div>';
+
+    html += '<div style="padding:16px;display:flex;gap:14px;align-items:center;">';
+    html += '<div style="flex-shrink:0;">' + photoHtml + '</div>';
+    html += '<div style="font-size:14px;line-height:1.55;">';
+    html += '<p style="margin:0;"><b>Name:</b> ' + (student.fullName || "Student") + '</p>';
+    html += '<p style="margin:0;"><b>Student ID:</b> <span style="color:' + theme + ';font-weight:bold;">' + (student.studentId || "Pending") + '</span></p>';
+    html += '<p style="margin:0;"><b>Department:</b> ' + (student.department || "General") + '</p>';
+    html += '<p style="margin:0;"><b>Programme:</b> ' + (student.programme || "General") + '</p>';
+    html += '<p style="margin:0;"><b>Level:</b> ' + (student.level || "100 Level") + '</p>';
+    html += '</div></div>';
+
+    html += '<div style="background:#f8f9fa;border-top:1px solid #ddd;padding:8px 14px;text-align:center;font-size:11px;color:#555;">';
+    html += 'Verified Student Credential • ASOO Education Platform';
+    html += '</div></div>';
+
+    html += '<p class="no-print-btn" style="text-align:center;font-weight:bold;color:#555;margin-bottom:6px;">BACK SIDE</p>';
+    html += '<div style="border:3px solid ' + theme + ';border-radius:14px;overflow:hidden;background:white;">';
+    html += '<div style="background:' + theme + ';color:white;padding:10px 14px;text-align:center;">';
+    html += '<h4 style="margin:0;color:white;letter-spacing:1px;">TERMS, EMERGENCY & VERIFICATION</h4>';
+    html += '</div>';
+
+    html += '<div style="padding:16px;font-size:13px;line-height:1.6;color:#222;">';
+    html += '<p style="margin:0 0 8px 0;">1. This card remains the official property of <b>' + schoolName + '</b> and must be presented on request during lectures, library visits, and CBT examinations.</p>';
+    html += '<p style="margin:0 0 8px 0;">2. This card is strictly non-transferable. If found, please return it to the School Registry or contact us below.</p>';
+    html += '<div style="background:#f8f9fa;border:1px solid #ddd;border-radius:8px;padding:10px;margin:10px 0;">';
+    html += '<p style="margin:0 0 4px 0;"><b>Emergency / Guardian:</b> ' + guardianLine + '</p>';
+    html += '<p style="margin:0;"><b>School Contact:</b> ' + contactLine + '</p>';
+    html += '</div>';
+    html += '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-top:4px;">';
+    html += '<div style="text-align:center;width:46%;"><div style="height:38px;"></div><div style="border-top:1px solid #333;padding-top:4px;font-size:11px;">Student Signature</div></div>';
+    html += '<div style="text-align:center;width:46%;">' + schoolSigImg + '<div style="border-top:1px solid #333;padding-top:4px;font-size:11px;">Registrar / Principal</div></div>';
+    html += '</div>';
+    html += '<div style="margin-top:12px;text-align:center;font-family:monospace;font-size:13px;letter-spacing:3px;background:#eef2f6;padding:6px;border-radius:6px;color:' + theme + ';">';
+    html += '|||| ' + (student.studentId || "ASOO-STUDENT") + ' ||||';
+    html += '</div></div></div></div><br>';
+
+    html += '<button class="no-print-btn" onclick="window.print()" style="background:#28a745;color:white;">🖨 Print Front & Back ID Card</button> ';
+    html += '<button class="no-print-btn" onclick="location.reload()">🏠 Dashboard</button>';
+    html += '</div>';
+
+    document.getElementById("app").innerHTML = html;
   }
 
-  let photoHtml = passportUrl ?
-    '<img src="' + passportUrl + '" alt="Student Photo" style="width:94px;height:94px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">' :
-    '<div style="width:94px;height:94px;border:2px dashed ' + theme + ';border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;">No Passport<br>(Add in My Profile)</div>';
-
-  let contactLine = [prof.address, prof.phone, prof.email].filter(Boolean).join(" • ") || "Contact School Registry Office";
-  let guardianLine = student.parentName ?
-    student.parentName + (student.parentPhone ? " (" + student.parentPhone + ")" : "") :
-    (student.phone || "On File at Registry");
-
-  let schoolSigImg = prof.signature && String(prof.signature).indexOf("data:image") === 0 ?
-    '<img src="' + prof.signature + '" style="max-width:120px;height:38px;object-fit:contain;display:block;margin:0 auto 2px auto;">' :
-    '<div style="height:38px;"></div>';
-
-  let html = '<div class="card" data-logo-stamped="1">';
-  html += '<style>@media print { body * { visibility: hidden; } #idCardSheet, #idCardSheet * { visibility: visible; } #idCardSheet { position: absolute; left: 0; top: 0; width: 100%; } .no-print-btn { display: none !important; } }</style>';
-  html += '<div id="idCardSheet" style="max-width:460px;margin:0 auto;">';
-
-  html += '<p class="no-print-btn" style="text-align:center;font-weight:bold;color:#555;margin-bottom:6px;">FRONT SIDE</p>';
-  html += '<div style="border:3px solid ' + theme + ';border-radius:14px;overflow:hidden;background:white;margin-bottom:22px;">';
-  html += '<div style="background:' + theme + ';color:white;padding:14px;text-align:center;">';
-  html += logoImg;
-  html += '<h3 style="margin:6px 0 2px 0;color:white;">' + schoolName.toUpperCase() + '</h3>';
-  html += mottoText;
-  html += '<div style="background:rgba(255,255,255,0.2);display:inline-block;padding:3px 12px;border-radius:12px;font-size:12px;font-weight:bold;margin-top:4px;">OFFICIAL STUDENT IDENTITY CARD</div>';
-  html += '</div>';
-
-  html += '<div style="padding:16px;display:flex;gap:14px;align-items:center;">';
-  html += '<div style="flex-shrink:0;">' + photoHtml + '</div>';
-  html += '<div style="font-size:14px;line-height:1.55;">';
-  html += '<p style="margin:0;"><b>Name:</b> ' + (student.fullName || "Student") + '</p>';
-  html += '<p style="margin:0;"><b>Student ID:</b> <span style="color:' + theme + ';font-weight:bold;">' + (student.studentId || "Pending") + '</span></p>';
-  html += '<p style="margin:0;"><b>Department:</b> ' + (student.department || "General") + '</p>';
-  html += '<p style="margin:0;"><b>Programme:</b> ' + (programmeVal || student.level || "General") + '</p>';
-  html += '<p style="margin:0;"><b>Level:</b> ' + (student.level || "100 Level") + '</p>';
-  html += '</div></div>';
-
-  html += '<div style="background:#f8f9fa;border-top:1px solid #ddd;padding:8px 14px;text-align:center;font-size:11px;color:#555;">';
-  html += 'Verified Student Credential • ASOO Education Platform';
-  html += '</div></div>';
-
-  html += '<p class="no-print-btn" style="text-align:center;font-weight:bold;color:#555;margin-bottom:6px;">BACK SIDE</p>';
-  html += '<div style="border:3px solid ' + theme + ';border-radius:14px;overflow:hidden;background:white;">';
-  html += '<div style="background:' + theme + ';color:white;padding:10px 14px;text-align:center;">';
-  html += '<h4 style="margin:0;color:white;letter-spacing:1px;">TERMS, EMERGENCY & VERIFICATION</h4>';
-  html += '</div>';
-
-  html += '<div style="padding:16px;font-size:13px;line-height:1.6;color:#222;">';
-  html += '<p style="margin:0 0 8px 0;">1. This card remains the official property of <b>' + schoolName + '</b> and must be presented on request during lectures, library visits, and CBT examinations.</p>';
-  html += '<p style="margin:0 0 8px 0;">2. This card is strictly non-transferable. If found, please return it to the School Registry or contact us below.</p>';
-  html += '<div style="background:#f8f9fa;border:1px solid #ddd;border-radius:8px;padding:10px;margin:10px 0;">';
-  html += '<p style="margin:0 0 4px 0;"><b>Emergency / Guardian:</b> ' + guardianLine + '</p>';
-  html += '<p style="margin:0;"><b>School Contact:</b> ' + contactLine + '</p>';
-  html += '</div>';
-  html += '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;padding-top:4px;">';
-  html += '<div style="text-align:center;width:46%;"><div style="height:38px;"></div><div style="border-top:1px solid #333;padding-top:4px;font-size:11px;">Student Signature</div></div>';
-  html += '<div style="text-align:center;width:46%;">' + schoolSigImg + '<div style="border-top:1px solid #333;padding-top:4px;font-size:11px;">Registrar / Principal</div></div>';
-  html += '</div>';
-  html += '<div style="margin-top:12px;text-align:center;font-family:monospace;font-size:13px;letter-spacing:3px;background:#eef2f6;padding:6px;border-radius:6px;color:' + theme + ';">';
-  html += '|||| ' + (student.studentId || "ASOO-STUDENT") + ' ||||';
-  html += '</div>';
-  html += '</div></div>';
-
-  html += '</div><br>';
-  html += '<button class="no-print-btn" onclick="window.print()" style="background:#28a745;color:white;">🖨 Print Front & Back ID Card</button> ';
-  html += '<button class="no-print-btn" onclick="location.reload()">🏠 Dashboard</button>';
-  html += '</div>';
-
-  document.getElementById("app").innerHTML = html;
-}
-
-window.addEventListener("load", function() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./sw.js").catch(function() {});
-  }
-  if (enforceStudentFirstPasswordChange()) return;
-  healLoggedInStudentSchool(function() {
-    fixStudentPortalCardFields();
-    isolateStudentCoursesAndProfile();
-    loadStudentSchoolMemos();
-    updateStudentPremiumBadges();
+  window.addEventListener("load", function() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(function() {});
+    }
+    if (enforceStudentFirstPasswordChange()) return;
+    healLoggedInStudentSchool(function() {
+      fixStudentPortalCardFields();
+      isolateStudentCoursesAndProfile();
+      loadStudentSchoolMemos();
+      updateStudentPremiumBadges();
+    });
   });
-});
 </script>
 </body>
 
