@@ -338,36 +338,71 @@ function getCurrentContextSchoolName() {
    AUTO-SHOW SCHOOL LOGO BANNER ON SCHOOL ADMIN DASHBOARD
 ========================================= */
 
-function renderSchoolAdminDashboardBanner() {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
-  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if (!mySchool) return;
-  
-  var appEl = document.getElementById("app");
-  if (!appEl) return;
-  
-  var bannerBox = document.getElementById("schoolAdminBrandBanner");
-  if (!bannerBox) {
-    bannerBox = document.createElement("div");
-    bannerBox.id = "schoolAdminBrandBanner";
-    appEl.insertBefore(bannerBox, appEl.firstChild);
+function getDetectedSchoolAdminName() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return "";
+  if (typeof getActiveUserSchool === "function") {
+    var s = getActiveUserSchool();
+    if (s) return s;
   }
-  bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
+  var adm = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+  if (adm) return (adm.institution || adm.school || adm.schoolName || "").trim();
+  return "";
 }
 
-window.addEventListener("load", function() {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
-  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+function renderSchoolAdminDashboardBanner() {
+  var mySchool = getDetectedSchoolAdminName();
   if (!mySchool) return;
   
-  renderSchoolAdminDashboardBanner();
+  var prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(mySchool) || {}) : {};
+  var badge = prof.badge || "";
+  var motto = prof.motto || "";
   
-  if (typeof asooDb !== "undefined" && asooDb) {
-    asooDb.collection("asoo_platform_data").doc("institutionProfiles").get().then(function(doc) {
-      if (doc.exists && doc.data().data) {
-        localStorage.setItem("institutionProfiles", doc.data().data);
-        renderSchoolAdminDashboardBanner();
-      }
-    }).catch(function() {});
+  // 1. Place logo inside the top blue header bar next to SPECIAL SCIENCE
+  var headerEl = document.querySelector("header, .dashboard-header, .top-bar");
+  if (headerEl && badge && !document.getElementById("headerSchoolBadgeImg")) {
+    var logoWrap = document.createElement("div");
+    logoWrap.id = "headerSchoolBadgeImg";
+    logoWrap.style.cssText = "display:inline-flex;align-items:center;gap:10px;margin-bottom:8px;";
+    logoWrap.innerHTML =
+      '<img src="' + badge + '" alt="School Logo" style="width:58px;height:58px;object-fit:contain;background:white;padding:4px;border-radius:12px;border:2px solid #fff;">' +
+      (motto ? '<span style="color:#fff;font-style:italic;font-size:13px;">"' + motto + '"</span>' : '');
+    headerEl.insertBefore(logoWrap, headerEl.firstChild);
   }
-});
+  
+  // 2. Also render full school brand banner at top of #app
+  var appEl = document.getElementById("app");
+  if (appEl) {
+    var bannerBox = document.getElementById("schoolAdminBrandBanner");
+    if (!bannerBox) {
+      bannerBox = document.createElement("div");
+      bannerBox.id = "schoolAdminBrandBanner";
+      appEl.insertBefore(bannerBox, appEl.firstChild);
+    }
+    bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
+  }
+}
+
+(function initSchoolAdminLogoSync() {
+  function runSync() {
+    var mySchool = getDetectedSchoolAdminName();
+    if (!mySchool) return;
+    renderSchoolAdminDashboardBanner();
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("institutionProfiles").get().then(function(doc) {
+        if (doc.exists && doc.data().data) {
+          localStorage.setItem("institutionProfiles", doc.data().data);
+          var oldHdr = document.getElementById("headerSchoolBadgeImg");
+          if (oldHdr) oldHdr.remove();
+          renderSchoolAdminDashboardBanner();
+        }
+      }).catch(function() {});
+    }
+  }
+  
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runSync);
+  } else {
+    runSync();
+  }
+})();
