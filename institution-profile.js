@@ -1,5 +1,5 @@
 /* =========================================
-   INSTITUTION PROFILE - PART 1 (LOGO & SIGNATURE)
+   INSTITUTION PROFILE - PART 1 (CATEGORY, LOGO & SIGNATURE)
 ========================================= */
 
 function ipSameSchool(a, b) {
@@ -19,13 +19,34 @@ function getSchoolBranding(schoolName) {
   }) || null;
 }
 
+function isSchoolSecondaryOrPrimary(schoolName) {
+  var prof = getSchoolBranding(schoolName);
+  if (prof && prof.schoolCategory) {
+    return prof.schoolCategory.toLowerCase() === "secondary";
+  }
+  return /secondary|primary|high school|academy|grammar|nursery/i.test(schoolName || "");
+}
+
+function generateSchoolPrefix(schoolName) {
+  var clean = (schoolName || "ASOO").replace(/[^a-zA-Z0-9\s]/g, "").trim();
+  var stop = { "of": 1, "the": 1, "and": 1, "for": 1, "in": 1 };
+  var words = clean.split(/\s+/).filter(function(w) { return w && !stop[w.toLowerCase()]; });
+  if (words.length >= 3) {
+    return (words[0][0] + words[1][0] + words[2][0]).toUpperCase();
+  }
+  if (words.length === 2) {
+    return (words[0].slice(0, 2) + words[1][0]).toUpperCase();
+  }
+  return (clean.replace(/\s+/g, "").slice(0, 3) || "ASO").toUpperCase();
+}
+
 function buildSchoolBrandBanner(schoolName, subtitle) {
   var prof = getSchoolBranding(schoolName);
   var title = (prof && (prof.schoolName || prof.institution)) || schoolName || "ASOO Education Platform";
   var motto = (prof && prof.motto) || "";
   var theme = (prof && prof.themeColor) || "#003366";
   var badge = (prof && prof.badge) || "";
-  
+
   var html = '<div style="display:flex;align-items:center;gap:14px;background:' + theme + ';color:white;padding:14px 16px;border-radius:10px;margin-bottom:14px;">';
   if (badge) {
     html += '<img src="' + badge + '" alt="School Logo" style="width:62px;height:62px;object-fit:contain;background:white;padding:4px;border-radius:10px;flex-shrink:0;">';
@@ -47,12 +68,14 @@ function institutionProfileManager() {
       '<button onclick="location.reload()">⬅ Dashboard</button></div>';
     return;
   }
-  
+
   var existing = getSchoolBranding(mySchool) || {};
+  var isSec = (existing.schoolCategory || "").toLowerCase() === "secondary";
+
   var html = '<div class="card">';
   html += '<h2>🏫 Institution Profile, Logo & Official Signature</h2>';
-  html += '<p style="color:#666;">Your logo and Registrar/Principal signature stamp automatically onto Student ID Cards, Certificates, Admission Letters, and Fee Receipts.</p><hr>';
-  
+  html += '<p style="color:#666;">Your category, logo, and Registrar/Principal signature apply automatically across Student ID Cards, Matric/Admission Numbers, Certificates, and Fee Receipts.</p><hr>';
+
   if (existing.badge) {
     html += '<div style="text-align:center;margin:12px 0;">';
     html += '<img id="ipLogoPreview" src="' + existing.badge + '" style="width:96px;height:96px;object-fit:contain;border:2px solid #003366;border-radius:12px;padding:6px;background:white;"><br>';
@@ -60,10 +83,10 @@ function institutionProfileManager() {
   } else {
     html += '<div style="text-align:center;margin:12px 0;"><img id="ipLogoPreview" style="display:none;width:96px;height:96px;object-fit:contain;border:2px solid #003366;border-radius:12px;padding:6px;background:white;"></div>';
   }
-  
+
   html += '<label><b>Upload School Logo / Badge (PNG or JPG)</b></label><br>';
   html += '<input type="file" id="ipLogoFile" accept="image/*" onchange="previewInstitutionLogo(this)"><br><br>';
-  
+
   if (existing.signature) {
     html += '<div style="text-align:center;margin:12px 0;">';
     html += '<img id="ipSigPreview" src="' + existing.signature + '" style="max-width:180px;height:56px;object-fit:contain;border:1px dashed #003366;border-radius:8px;padding:4px;background:white;"><br>';
@@ -71,28 +94,34 @@ function institutionProfileManager() {
   } else {
     html += '<div style="text-align:center;margin:12px 0;"><img id="ipSigPreview" style="display:none;max-width:180px;height:56px;object-fit:contain;border:1px dashed #003366;border-radius:8px;padding:4px;background:white;"></div>';
   }
-  
+
   html += '<label><b>Upload Registrar / Principal Signature (PNG or JPG)</b></label><br>';
   html += '<input type="file" id="ipSigFile" accept="image/*" onchange="previewInstitutionSignature(this)"><br><br>';
-  
+
   html += '<label><b>School / Institution Name</b></label><br>';
   html += '<input type="text" id="ipSchoolName" value="' + (existing.schoolName || mySchool) + '" readonly><br><br>';
-  
+
+  html += '<label><b>School Category</b></label><br>';
+  html += '<select id="ipSchoolCategory">';
+  html += '<option value="Tertiary"' + (!isSec ? ' selected' : '') + '>Tertiary (University / Polytechnic / College — Matric No, Semester, GPA/CGPA)</option>';
+  html += '<option value="Secondary"' + (isSec ? ' selected' : '') + '>Secondary / Primary School — Admission No, Term, Term Average (%)</option>';
+  html += '</select><br><br>';
+
   html += '<label><b>School Motto</b></label><br>';
   html += '<input type="text" id="ipMotto" value="' + (existing.motto || "") + '" placeholder="e.g. Knowledge and Integrity"><br><br>';
-  
+
   html += '<label><b>Official Address</b></label><br>';
   html += '<input type="text" id="ipAddress" value="' + (existing.address || "") + '" placeholder="Enter school address"><br><br>';
-  
+
   html += '<label><b>Phone Number</b></label><br>';
   html += '<input type="text" id="ipPhone" value="' + (existing.phone || "") + '" placeholder="Enter official phone"><br><br>';
-  
+
   html += '<label><b>Official Email</b></label><br>';
   html += '<input type="email" id="ipEmail" value="' + (existing.email || "") + '" placeholder="Enter official email"><br><br>';
-  
+
   html += '<label><b>Brand Theme Color</b></label><br>';
   html += '<input type="color" id="ipThemeColor" value="' + (existing.themeColor || "#003366") + '" style="height:42px;width:90px;"><br><br>';
-  
+
   html += '<button onclick="saveInstitutionProfile()" style="background:#28a745;color:white;">💾 Save Profile, Logo & Signature</button> ';
   html += '<button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
@@ -104,10 +133,7 @@ function previewInstitutionLogo(input) {
   var reader = new FileReader();
   reader.onload = function(e) {
     var img = document.getElementById("ipLogoPreview");
-    if (img) {
-      img.src = e.target.result;
-      img.style.display = "inline-block";
-    }
+    if (img) { img.src = e.target.result; img.style.display = "inline-block"; }
   };
   reader.readAsDataURL(input.files[0]);
 }
@@ -117,24 +143,17 @@ function previewInstitutionSignature(input) {
   var reader = new FileReader();
   reader.onload = function(e) {
     var img = document.getElementById("ipSigPreview");
-    if (img) {
-      img.src = e.target.result;
-      img.style.display = "inline-block";
-    }
+    if (img) { img.src = e.target.result; img.style.display = "inline-block"; }
   };
   reader.readAsDataURL(input.files[0]);
 }
-
 /* =========================================
-   INSTITUTION PROFILE - PART 2 (SAVE & STAMP)
+   INSTITUTION PROFILE - PART 2 (CLOUD SAVE & AUTO-BANNER)
 ========================================= */
 
 function compressImageFileToDataUrl(file, maxW, maxH, fallbackUrl) {
   return new Promise(function(resolve) {
-    if (!file) {
-      resolve(fallbackUrl || "");
-      return;
-    }
+    if (!file) { resolve(fallbackUrl || ""); return; }
     var reader = new FileReader();
     reader.onload = function(e) {
       var img = new Image();
@@ -151,8 +170,7 @@ function compressImageFileToDataUrl(file, maxW, maxH, fallbackUrl) {
         canvas.height = h;
         var ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
-        var isPng = file.type === "image/png";
-        var out = isPng ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.78);
+        var out = file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.78);
         resolve(out || fallbackUrl || "");
       };
       img.onerror = function() { resolve(fallbackUrl || ""); };
@@ -165,9 +183,7 @@ function compressImageFileToDataUrl(file, maxW, maxH, fallbackUrl) {
 
 function readOptionalProfileImage(inputId, fallbackUrl) {
   var inp = document.getElementById(inputId);
-  if (!inp || !inp.files || !inp.files[0]) {
-    return Promise.resolve(fallbackUrl || "");
-  }
+  if (!inp || !inp.files || !inp.files[0]) return Promise.resolve(fallbackUrl || "");
   return compressImageFileToDataUrl(inp.files[0], 240, 240, fallbackUrl);
 }
 
@@ -181,9 +197,6 @@ function saveInstitutionProfile() {
     readOptionalProfileImage("ipLogoFile", existing.badge || ""),
     readOptionalProfileImage("ipSigFile", existing.signature || "")
   ]).then(function(results) {
-    var badgeDataUrl = results[0];
-    var sigDataUrl = results[1];
-    
     var profiles = getInstitutionProfiles();
     var idx = profiles.findIndex(function(p) {
       return ipSameSchool(p.institution || p.school || p.schoolName, mySchool);
@@ -193,13 +206,14 @@ function saveInstitutionProfile() {
       institution: mySchool,
       school: mySchool,
       schoolName: mySchool,
+      schoolCategory: document.getElementById("ipSchoolCategory").value || "Tertiary",
       motto: document.getElementById("ipMotto").value.trim(),
       address: document.getElementById("ipAddress").value.trim(),
       phone: document.getElementById("ipPhone").value.trim(),
       email: document.getElementById("ipEmail").value.trim(),
       themeColor: document.getElementById("ipThemeColor").value || "#003366",
-      badge: badgeDataUrl,
-      signature: sigDataUrl
+      badge: results[0],
+      signature: results[1]
     };
     
     if (idx !== -1) profiles[idx] = record;
@@ -209,7 +223,7 @@ function saveInstitutionProfile() {
     localStorage.setItem("institutionProfiles", jsonStr);
     
     function done() {
-      alert("✅ School Profile, Logo & Official Signature saved to cloud!");
+      alert("✅ School Profile, Category, Logo & Signature saved!");
       institutionProfileManager();
     }
     
@@ -217,10 +231,7 @@ function saveInstitutionProfile() {
       asooDb.collection("asoo_platform_data").doc("institutionProfiles").set({
         data: jsonStr,
         updatedAt: new Date().toISOString()
-      }).then(done).catch(function(err) {
-        alert("⚠ Cloud sync warning: " + err.message);
-        done();
-      });
+      }).then(done).catch(function() { done(); });
     } else {
       done();
     }
@@ -253,28 +264,10 @@ function getSchoolHeaderPrintHtml(schoolName, docTitle) {
     '<div style="text-align:center;border-bottom:3px solid ' + theme + ';padding-bottom:12px;margin-bottom:16px;">' +
     logo +
     '<h2 style="margin:4px 0;color:' + theme + ';">' + name.toUpperCase() + '</h2>' +
-    motto +
-    contact +
+    motto + contact +
     (docTitle ? '<h3 style="margin:8px 0 0 0;color:#222;letter-spacing:1px;">' + docTitle + '</h3>' : '') +
     '</div>'
   );
-}
-
-function stampLogoIntoCard(containerEl, schoolName, docTitle) {
-  if (!containerEl || containerEl.getAttribute("data-logo-stamped") === "1") return;
-  var text = (containerEl.innerText || "").toLowerCase();
-  var isTargetDoc =
-    text.indexOf("certificate") !== -1 ||
-    text.indexOf("id card") !== -1 ||
-    text.indexOf("student id") !== -1 ||
-    text.indexOf("transcript") !== -1 ||
-    text.indexOf("admission letter") !== -1;
-  
-  if (!isTargetDoc) return;
-  containerEl.setAttribute("data-logo-stamped", "1");
-  var headerDiv = document.createElement("div");
-  headerDiv.innerHTML = getSchoolHeaderPrintHtml(schoolName, docTitle || "");
-  containerEl.insertBefore(headerDiv, containerEl.firstChild);
 }
 
 function getCurrentContextSchoolName() {
@@ -285,6 +278,36 @@ function getCurrentContextSchoolName() {
   var stf = JSON.parse(localStorage.getItem("loggedInStaff") || "null");
   if (stf && (stf.institution || stf.school)) return stf.institution || stf.school;
   return "";
+}
+
+function getDetectedSchoolAdminName() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return "";
+  if (typeof getActiveUserSchool === "function") {
+    var s = getActiveUserSchool();
+    if (s) return s;
+  }
+  var adm = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+  if (adm) return (adm.institution || adm.school || adm.schoolName || "").trim();
+  return "";
+}
+
+function renderSchoolAdminDashboardBanner() {
+  var mySchool = getDetectedSchoolAdminName();
+  if (!mySchool) return;
+  
+  var topContainer =
+    document.querySelector(".dashboard-header, header, .hero-header, .welcome-banner") ||
+    (document.body && document.body.firstElementChild);
+  if (!topContainer) return;
+  
+  var bannerBox = document.getElementById("topSchoolAdminBrandBanner");
+  if (!bannerBox) {
+    bannerBox = document.createElement("div");
+    bannerBox.id = "topSchoolAdminBrandBanner";
+    bannerBox.style.cssText = "margin-bottom:12px;";
+    topContainer.insertBefore(bannerBox, topContainer.firstChild);
+  }
+  bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
 }
 
 (function() {
@@ -315,91 +338,23 @@ function getCurrentContextSchoolName() {
         }
       } catch (e) {}
     }, 120);
-    
     return win;
   };
   
-  window.addEventListener("load", function() {
-    var root = document.getElementById("app") || document.getElementById("officeContent") || document.body;
-    if (!root) return;
-    var schoolName = getCurrentContextSchoolName();
-    if (!schoolName) return;
-    
-    var obs = new MutationObserver(function() {
-      var cards = root.querySelectorAll(".card");
-      cards.forEach(function(c) {
-        stampLogoIntoCard(c, schoolName, "");
-      });
-    });
-    obs.observe(root, { childList: true, subtree: true });
-  });
-})();
-/* =========================================
-   AUTO-SHOW SCHOOL LOGO BANNER ON SCHOOL ADMIN DASHBOARD
-========================================= */
-
-function getDetectedSchoolAdminName() {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return "";
-  if (typeof getActiveUserSchool === "function") {
-    var s = getActiveUserSchool();
-    if (s) return s;
-  }
-  var adm = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
-  if (adm) return (adm.institution || adm.school || adm.schoolName || "").trim();
-  return "";
-}
-
-function renderSchoolAdminDashboardBanner() {
-  var mySchool = getDetectedSchoolAdminName();
-  if (!mySchool) return;
-  
-  var prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(mySchool) || {}) : {};
-  var badge = prof.badge || "";
-  var motto = prof.motto || "";
-  
-  // Remove any old bottom banner inside #app
-  var oldBottom = document.getElementById("schoolAdminBrandBanner");
-  if (oldBottom) oldBottom.remove();
-  
-  // Find the top hero header / welcome card container at the very top of the page
-  var topContainer =
-    document.querySelector(".dashboard-header, header, .hero-header, .welcome-banner") ||
-    (document.body && document.body.firstElementChild);
-  
-  if (!topContainer) return;
-  
-  var bannerBox = document.getElementById("topSchoolAdminBrandBanner");
-  if (!bannerBox) {
-    bannerBox = document.createElement("div");
-    bannerBox.id = "topSchoolAdminBrandBanner";
-    bannerBox.style.cssText = "margin-bottom:12px;";
-    topContainer.insertBefore(bannerBox, topContainer.firstChild);
-  }
-  
-  bannerBox.innerHTML = buildSchoolBrandBanner(mySchool, "Official School Administrator Dashboard");
-}
-
-(function initSchoolAdminLogoSync() {
   function runSync() {
     var mySchool = getDetectedSchoolAdminName();
     if (!mySchool) return;
     renderSchoolAdminDashboardBanner();
-    
     if (typeof asooDb !== "undefined" && asooDb) {
       asooDb.collection("asoo_platform_data").doc("institutionProfiles").get().then(function(doc) {
         if (doc.exists && doc.data().data) {
           localStorage.setItem("institutionProfiles", doc.data().data);
-          var oldHdr = document.getElementById("headerSchoolBadgeImg");
-          if (oldHdr) oldHdr.remove();
           renderSchoolAdminDashboardBanner();
         }
       }).catch(function() {});
     }
   }
   
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runSync);
-  } else {
-    runSync();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", runSync);
+  else runSync();
 })();
