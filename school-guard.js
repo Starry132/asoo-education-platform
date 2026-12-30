@@ -1,22 +1,11 @@
 /* =========================================
-   ASOO EDUCATION PLATFORM
-   MULTI-SCHOOL ISOLATION & PRIVACY GUARD
+   SCHOOL-GUARD.JS — STRICT MULTI-SCHOOL ISOLATION
 ========================================= */
 
-const PRIVATE_SCHOOL_KEYS = [
-  "questionBank",
-  "studentAccounts",
-  "applicantBank",
-  "cbtResults",
-  "libraryBank",
-  "feeBank",
-  "schoolBankAccounts",
-  "clearanceBank",
-  "officeMemos",
-  "documentBank",
-  "scheduledExamBank",
-  "easyCbtBank"
-];
+function isSuperAdmin() {
+  return localStorage.getItem("adminLoggedIn") === "true" &&
+    !localStorage.getItem("loggedInSchoolAdmin");
+}
 
 function getActiveUserSchool() {
   if (isSuperAdmin()) return "";
@@ -42,74 +31,50 @@ function getActiveUserSchool() {
   return "";
 }
 
-function isSuperAdmin() {
-  return (
-    localStorage.getItem("adminLoggedIn") === "true" &&
-    !localStorage.getItem("loggedInSchoolAdmin")
-  );
+function sameSchoolName(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 }
 
-function filterByActiveSchool(items, storageKey) {
-  if (!Array.isArray(items)) return [];
+function filterByActiveSchool(list, storageKey) {
+  if (!Array.isArray(list)) return [];
+  if (isSuperAdmin()) return list;
   
-  if (isSuperAdmin()) {
-    if (storageKey && PRIVATE_SCHOOL_KEYS.includes(storageKey)) {
-      return [];
-    }
-    return items;
-  }
-  
-  const mySchool = getActiveUserSchool().toLowerCase();
+  let mySchool = getActiveUserSchool();
   if (!mySchool) return [];
   
-  return items.filter(function(item) {
-    const itemSchool = (item.institution || item.school || "").trim().toLowerCase();
-    return itemSchool === mySchool;
+  return list.filter(function(item) {
+    if (!item || typeof item !== "object") return false;
+    let itemSchool = item.institution || item.school || item.schoolName || "";
+    return itemSchool && sameSchoolName(itemSchool, mySchool);
   });
 }
 
-(function() {
-  const STAMP_KEYS = [
-    "courseBank",
-    "departmentBank",
-    "levelBank",
-    "questionBank",
-    "libraryBank",
-    "cbtResults",
-    "officeMemos",
-    "documentBank",
-    "feeBank",
-    "schoolBankAccounts",
-    "clearanceBank",
-    "scheduledExamBank",
-    "easyCbtBank"
-  ];
+function loadInstitutionDropdown(selectId) {
+  let dropdown = document.getElementById(selectId);
+  if (!dropdown) return;
   
-  const origSetItem = localStorage.setItem.bind(localStorage);
+  let mySchool = getActiveUserSchool();
+  if (mySchool) {
+    dropdown.innerHTML = '<option value="' + mySchool + '" selected>' + mySchool + '</option>';
+    return;
+  }
   
-  localStorage.setItem = function(key, value) {
-    if (STAMP_KEYS.includes(key)) {
-      const mySchool = getActiveUserSchool();
-      if (mySchool) {
-        try {
-          let list = JSON.parse(value);
-          if (Array.isArray(list)) {
-            let changed = false;
-            list = list.map(function(entry) {
-              if (entry && typeof entry === "object" && !entry.school && !entry.institution) {
-                entry.school = mySchool;
-                entry.institution = mySchool;
-                changed = true;
-              }
-              return entry;
-            });
-            if (changed) {
-              value = JSON.stringify(list);
-            }
-          }
-        } catch (e) {}
-      }
-    }
-    origSetItem(key, value);
-  };
-})();
+  let schools = (JSON.parse(localStorage.getItem("schools")) || []).filter(function(s) {
+    return s.status === "Approved";
+  });
+  let insts = JSON.parse(localStorage.getItem("institutionBank")) || [];
+  let names = [];
+  
+  schools.forEach(function(s) {
+    if (s.name && names.indexOf(s.name) === -1) names.push(s.name);
+  });
+  insts.forEach(function(i) {
+    let n = typeof i === "string" ? i : (i.name || i.schoolName || "");
+    if (n && names.indexOf(n) === -1) names.push(n);
+  });
+  
+  dropdown.innerHTML = '<option value="">-- Select Institution --</option>';
+  names.forEach(function(n) {
+    dropdown.innerHTML += '<option value="' + n + '">' + n + '</option>';
+  });
+}
