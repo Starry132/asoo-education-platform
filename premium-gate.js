@@ -11,12 +11,16 @@ function isPremiumGateEnabled() {
 }
 
 function togglePremiumGate() {
-  let current = isPremiumGateEnabled();
-  let nextVal = current ? "false" : "true";
+  let currentlyOn = isPremiumGateEnabled();
+  let nextVal = currentlyOn ? "false" : "true";
   localStorage.setItem(GATE_SETTING_KEY, nextVal);
   
   function finishToggle() {
-    alert(current ? "🔓 Premium Restrictions turned OFF (All features free)." : "🔒 Premium Restrictions turned ON!");
+    alert(
+      nextVal === "true" ?
+      "🔒 Premium Restrictions are now ON! Free Plan schools and students are locked until upgraded." :
+      "🔓 Premium Restrictions are now OFF! All features are temporarily unlocked for everyone."
+    );
     if (typeof premiumManager === "function") premiumManager();
   }
   
