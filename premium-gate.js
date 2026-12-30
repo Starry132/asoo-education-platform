@@ -145,3 +145,57 @@ window.addEventListener("load", function() {
     };
   }
 });
+/* =========================================
+   SCHOOL ADMIN VITAL OFFICE & TOOL LOCKS (FREE PLAN)
+========================================= */
+
+function canSchoolUsePremiumOffice(schoolName) {
+  if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) return true;
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return true;
+  if (!schoolName) return false;
+  return typeof isSchoolPremium === "function" && isSchoolPremium(schoolName);
+}
+
+function showSchoolUpgradeGateAlert(featureTitle) {
+  alert(
+    "🔒 " + featureTitle + " is a School Premium Pro feature.\n\n" +
+    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Role Offices, Staff Manager, Exam Hall, Certificates, and Unlimited Students."
+  );
+  if (typeof schoolSubscriptionPortal === "function") {
+    schoolSubscriptionPortal();
+  }
+}
+
+window.addEventListener("load", function() {
+  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return;
+  if (canSchoolUsePremiumOffice(mySchool)) return;
+  
+  var lockedKeywords = [
+    "office manager", "office bank",
+    "staff manager",
+    "certificate", "transcript",
+    "exam batch", "scheduled exam",
+    "memo", "notice"
+  ];
+  
+  var badgeHtml = ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold;">🔒 Pro</span>';
+  
+  var buttons = document.querySelectorAll(".navigation-row button, #app button");
+  buttons.forEach(function(btn) {
+    var txt = (btn.textContent || "").toLowerCase();
+    var isLocked = lockedKeywords.some(function(kw) { return txt.indexOf(kw) !== -1; });
+    if (!isLocked) return;
+    
+    var cleanTitle = btn.textContent.trim();
+    if (btn.innerHTML.indexOf("🔒 Pro") === -1) {
+      btn.innerHTML = cleanTitle + badgeHtml;
+    }
+    btn.onclick = function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      showSchoolUpgradeGateAlert(cleanTitle);
+    };
+  });
+});

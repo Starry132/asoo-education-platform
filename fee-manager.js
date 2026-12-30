@@ -630,3 +630,39 @@ function verifySchoolReceiptByNumber() {
     '<p style="margin:0;"><b>Reference & Date:</b> ' + (fee.reference || "N/A") + ' • ' + (fee.paidDate || fee.date) + '</p>' +
     '</div></div>';
 }
+/* =========================================
+   FEE MANAGER - MODULE 3 (AUTO MATRIC/ADMISSION NUMBER & RECEIPT)
+========================================= */
+
+(function() {
+  var origMarkPaid = typeof markFeeAsPaid === "function" ? markFeeAsPaid : null;
+  
+  window.markFeeAsPaid = function(index) {
+    var allFees = getFeeRecords();
+    var fee = allFees[index];
+    if (!fee) return;
+    
+    if (origMarkPaid) {
+      origMarkPaid(index);
+    } else {
+      allFees[index].status = "Paid";
+      allFees[index].paidDate = new Date().toLocaleDateString();
+      saveFeeRecords(allFees);
+    }
+    
+    var refreshedFees = getFeeRecords();
+    var updatedFee = refreshedFees[index] || fee;
+    if (updatedFee.status === "Paid" && typeof assignMatricNumberOnFeeCleared === "function") {
+      var generatedNo = assignMatricNumberOnFeeCleared(updatedFee);
+      if (generatedNo) {
+        updatedFee.matricNumber = generatedNo;
+        refreshedFees[index] = updatedFee;
+        saveFeeRecords(refreshedFees);
+        var label = typeof getOfficialNumberLabel === "function" ?
+          getOfficialNumberLabel(updatedFee.institution || updatedFee.school) :
+          "Matric / Admission Number";
+        alert("🎓 Official " + label + " Generated: " + generatedNo + "\n\nThis number is now active on the student's Dashboard, ID Card, and Receipts.");
+      }
+    }
+  };
+})();
