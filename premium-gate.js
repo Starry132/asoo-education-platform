@@ -154,13 +154,24 @@ function canSchoolUsePremiumOffice(schoolName) {
   var gateFlag = localStorage.getItem("asoo_premium_gate_enabled");
   if (gateFlag === "false") return true;
   if (!schoolName) return false;
-  return typeof isSchoolPremium === "function" && isSchoolPremium(schoolName);
+  
+  if (typeof isSchoolPremium === "function" && isSchoolPremium(schoolName)) {
+    return true;
+  }
+  
+  var prem = JSON.parse(localStorage.getItem("premiumBank") || "{}");
+  var plans = Array.isArray(prem.schoolPlans) ? prem.schoolPlans : [];
+  var target = schoolName.trim().toLowerCase();
+  return plans.some(function(p) {
+    return p && p.status === "Active" &&
+      (p.school || p.institution || "").trim().toLowerCase() === target;
+  });
 }
 
 function showSchoolUpgradeGateAlert(featureTitle) {
   alert(
     "🔒 " + featureTitle + " is a School Premium Pro feature.\n\n" +
-    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Office Bank, Staff Manager, Batch Exams, Clearance, and Unlimited Students."
+    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Role Offices, Staff Manager, Batch Exams, Clearance, and Unlimited Students."
   );
   if (typeof schoolSubscriptionPortal === "function") {
     schoolSubscriptionPortal();
@@ -168,39 +179,46 @@ function showSchoolUpgradeGateAlert(featureTitle) {
 }
 
 (function initSchoolAdminOfficeLocks() {
+  var lockedMatchers = [
+    "officemanager", "office bank", "office manager",
+    "staffmanager", "staff manager",
+    "exambatch", "batch exam", "scheduled exam", "easy cbt",
+    "clearancemanager", "clearance",
+    "documentmanager", "document bank",
+    "certificate", "transcript", "memo"
+  ];
+  
   function applyLocks() {
     if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
     var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
     if (!mySchool) return;
     if (canSchoolUsePremiumOffice(mySchool)) return;
     
-    var lockedKeywords = [
-      "office bank", "office manager",
-      "staff manager",
-      "batch exam", "scheduled exam", "easy cbt",
-      "clearance",
-      "certificate", "transcript", "memo", "document bank"
-    ];
-    
     var badgeHtml = ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold;">🔒 Pro</span>';
     
     var buttons = document.querySelectorAll("button");
     buttons.forEach(function(btn) {
       if (btn.closest("header") || btn.id === "logoutBtn") return;
+      if (btn.getAttribute("data-pro-locked") === "1") return;
+      
       var txt = (btn.textContent || "").toLowerCase();
-      var isLocked = lockedKeywords.some(function(kw) { return txt.indexOf(kw) !== -1; });
+      var fnAttr = (btn.getAttribute("onclick") || "").toLowerCase();
+      var combined = txt + " " + fnAttr;
+      
+      var isLocked = lockedMatchers.some(function(kw) {
+        return combined.indexOf(kw) !== -1;
+      });
       if (!isLocked) return;
       
       var cleanTitle = btn.textContent.replace("🔒 Pro", "").trim();
-      if (btn.innerHTML.indexOf("🔒 Pro") === -1) {
-        btn.innerHTML = cleanTitle + badgeHtml;
-      }
-      btn.setAttribute("onclick", "");
-      btn.onclick = function(e) {
+      btn.setAttribute("data-pro-locked", "1");
+      btn.innerHTML = cleanTitle + badgeHtml;
+      btn.removeAttribute("onclick");
+      btn.addEventListener("click", function(e) {
         e.preventDefault();
         e.stopPropagation();
         showSchoolUpgradeGateAlert(cleanTitle);
-      };
+      }, true);
     });
   }
   
@@ -227,5 +245,10 @@ function showSchoolUpgradeGateAlert(featureTitle) {
   } else {
     syncAndLock();
   }
-  setTimeout(syncAndLock, 800);
+  
+  var obs = new MutationObserver(function() { applyLocks(); });
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  setTimeout(syncAndLock, 700);
 })();
