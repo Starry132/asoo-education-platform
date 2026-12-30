@@ -150,8 +150,9 @@ window.addEventListener("load", function() {
 ========================================= */
 
 function canSchoolUsePremiumOffice(schoolName) {
-  if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) return true;
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) return true;
+  var gateFlag = localStorage.getItem("asoo_premium_gate_enabled");
+  if (gateFlag === "false") return true;
   if (!schoolName) return false;
   return typeof isSchoolPremium === "function" && isSchoolPremium(schoolName);
 }
@@ -176,9 +177,9 @@ function showSchoolUpgradeGateAlert(featureTitle) {
     var lockedKeywords = [
       "office bank", "office manager",
       "staff manager",
-      "batch exams", "easy cbt",
+      "batch exam", "scheduled exam", "easy cbt",
       "clearance",
-      "certificate", "transcript", "memo"
+      "certificate", "transcript", "memo", "document bank"
     ];
     
     var badgeHtml = ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold;">🔒 Pro</span>';
@@ -194,6 +195,7 @@ function showSchoolUpgradeGateAlert(featureTitle) {
       if (btn.innerHTML.indexOf("🔒 Pro") === -1) {
         btn.innerHTML = cleanTitle + badgeHtml;
       }
+      btn.setAttribute("onclick", "");
       btn.onclick = function(e) {
         e.preventDefault();
         e.stopPropagation();
@@ -202,10 +204,28 @@ function showSchoolUpgradeGateAlert(featureTitle) {
     });
   }
   
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", applyLocks);
-  } else {
+  function syncAndLock() {
     applyLocks();
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc("premiumBank").get(),
+        asooDb.collection("asoo_platform_data").doc("asoo_premium_gate_enabled").get()
+      ]).then(function(docs) {
+        if (docs[0].exists && docs[0].data().data) {
+          localStorage.setItem("premiumBank", docs[0].data().data);
+        }
+        if (docs[1].exists && docs[1].data().data !== undefined) {
+          localStorage.setItem("asoo_premium_gate_enabled", docs[1].data().data);
+        }
+        applyLocks();
+      }).catch(function() {});
+    }
   }
-  setTimeout(applyLocks, 600);
+  
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncAndLock);
+  } else {
+    syncAndLock();
+  }
+  setTimeout(syncAndLock, 800);
 })();
