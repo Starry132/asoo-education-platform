@@ -39,7 +39,6 @@
     <p>
       Welcome to <b>ASOO Education Platform</b>.
       Your account information has been loaded automatically.
-      Please select a course below and click <b>Start Test</b>.
     </p>
 
     <div id="institutionProfileCard"></div>
@@ -48,6 +47,7 @@
 
     <div style="background:#f8f9fa;padding:15px;border-radius:10px;border:2px solid #28a745;">
       <p><b>👤 Name:</b> <span id="profileName">Guest</span></p>
+      <p><b>🆔 <span id="profileOfficialNoLabel">Matric / Admission No</span>:</b> <span id="profileOfficialNo" style="color:#003366;font-weight:bold;">Pending Fee Clearance</span></p>
       <p><b>🏫 Institution:</b> <span id="profileInstitution">Not Set</span></p>
       <p><b>🎓 Department:</b> <span id="profileDepartment">Not Set</span></p>
       <p><b>📖 Programme:</b> <span id="profileProgramme">Not Set</span></p>
@@ -64,7 +64,7 @@
       <div id="studentMemosList"><p>Loading notices...</p></div>
     </div>
 
-    <label><b>📖 Select Course</b></label>
+    <label><b>📖 Select Course / Subject</b></label>
     <br><br>
 
     <select id="course"></select>
@@ -84,12 +84,24 @@
       🕒 Scheduled Exams & Easy CBT
     </button>
 
+    <button
+      onclick="studentProgressPortal()"
+      style="width:100%;padding:15px;font-size:18px;background:#198754;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
+      📊 My Academic Progress (GPA / Grades)
+    </button>
+
+    <button
+      onclick="studentCurriculumRoadmap()"
+      style="width:100%;padding:15px;font-size:18px;background:#0dcaf0;color:#000;border:none;border-radius:8px;cursor:pointer;margin-top:10px;font-weight:bold;">
+      🗺 My Curriculum Roadmap (Until Graduation)
+    </button>
+
     <br><br>
 
     <button
       onclick="viewResults()"
       style="width:100%;padding:15px;font-size:18px;background:#007bff;color:white;border:none;border-radius:8px;cursor:pointer;">
-      📊 View Previous Results
+      📋 View Previous Results
     </button>
 
     <button
@@ -132,7 +144,6 @@
     <br><br>
 
     <div id="dashboardInfo" style="background:#f8f9fa;padding:15px;border-radius:10px;">
-
       <div id="studentProfile" style="background:white;border:2px solid #28a745;border-radius:10px;padding:15px;">
         <h3>📋 Examination Instructions</h3>
         <ul style="list-style:none;padding-left:0;">
@@ -141,16 +152,12 @@
           <li>✅ Your timer starts immediately after the test begins.</li>
           <li>✅ Submit before the timer expires.</li>
           <li>✅ Your result will be saved automatically.</li>
-          <li>✅ Good luck in your examination.</li>
         </ul>
       </div>
-
       <br>
-
       <h3>📊 Platform Information</h3>
       <div id="availableCourses"></div>
       <p style="color:green;">✔ System Ready</p>
-
     </div>
 
   </div>
@@ -159,18 +166,19 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-sync.js?v=11"></script>
-<script src="school-guard.js?v=11"></script>
-<script src="script.js?v=11"></script>
-<script src="offline-cbt.js?v=11"></script>
-<script src="library.js?v=11"></script>
-<script src="institution-profile.js?v=11"></script>
-<script src="student-profile.js?v=11"></script>
-<script src="fee-manager.js?v=11"></script>
-<script src="clearance-manager.js?v=11"></script>
-<script src="premium-manager.js?v=11"></script>
-<script src="premium-gate.js?v=11"></script>
-<script src="exam-batch-manager.js?v=11"></script>
+<script src="firebase-sync.js?v=15"></script>
+<script src="school-guard.js?v=15"></script>
+<script src="script.js?v=15"></script>
+<script src="offline-cbt.js?v=15"></script>
+<script src="library.js?v=15"></script>
+<script src="institution-profile.js?v=15"></script>
+<script src="matric-progress.js?v=15"></script>
+<script src="student-profile.js?v=15"></script>
+<script src="fee-manager.js?v=15"></script>
+<script src="clearance-manager.js?v=15"></script>
+<script src="premium-manager.js?v=15"></script>
+<script src="premium-gate.js?v=15"></script>
+<script src="exam-batch-manager.js?v=15"></script>
 <script>
   function loadStudentSchoolMemos() {
     let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null") || {};
@@ -201,31 +209,23 @@
   }
   
   function updateStudentPremiumBadges() {
-    if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) {
-      return;
-    }
+    if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) return;
     let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
     if (!student) return;
-    if (typeof isStudentPremium === "function" && isStudentPremium(student)) {
-      return;
-    }
+    if (typeof isStudentPremium === "function" && isStudentPremium(student)) return;
     
     let badgeHtml =
       ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:bold;vertical-align:middle;">🔒 Premium</span>';
     
     let clearanceBtn = document.getElementById("studentClearanceBtn");
-    if (clearanceBtn) {
-      clearanceBtn.innerHTML = "🎓 Student Clearance" + badgeHtml;
-    }
+    if (clearanceBtn) clearanceBtn.innerHTML = "🎓 Student Clearance" + badgeHtml;
     
     let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
     let email = (student.email || "").trim().toLowerCase();
     let name = (student.fullName || "").trim().toLowerCase();
     let taken = results.filter(function(r) {
-      return (
-        (email && (r.studentEmail || "").trim().toLowerCase() === email) ||
-        (r.student || "").trim().toLowerCase() === name
-      );
+      return (email && (r.studentEmail || "").trim().toLowerCase() === email) ||
+        (r.student || "").trim().toLowerCase() === name;
     }).length;
     
     let cbtLimit = typeof FREE_STUDENT_CBT_LIMIT === "number" ? FREE_STUDENT_CBT_LIMIT : 1;
@@ -261,14 +261,8 @@
     let p1 = document.getElementById("newStudentPass").value.trim();
     let p2 = document.getElementById("confirmStudentPass").value.trim();
     
-    if (p1.length < 6) {
-      alert("⚠ Password must be at least 6 characters.");
-      return;
-    }
-    if (p1 !== p2) {
-      alert("⚠ Passwords do not match.");
-      return;
-    }
+    if (p1.length < 6) { alert("⚠ Password must be at least 6 characters."); return; }
+    if (p1 !== p2) { alert("⚠ Passwords do not match."); return; }
     
     let active = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
     if (!active) return;
@@ -278,9 +272,7 @@
     
     let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
     students.forEach(function(s) {
-      let sameEmail = emailLow && (s.email || "").trim().toLowerCase() === emailLow;
-      let sameId = stuId && (s.studentId || "").trim().toUpperCase() === stuId;
-      if (sameEmail || sameId) {
+      if ((emailLow && (s.email || "").trim().toLowerCase() === emailLow) || (stuId && (s.studentId || "").trim().toUpperCase() === stuId)) {
         s.password = p1;
         s.mustChangePassword = false;
       }
@@ -290,9 +282,7 @@
     
     let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
     applicants.forEach(function(a) {
-      let sameEmail = emailLow && (a.email || "").trim().toLowerCase() === emailLow;
-      let sameId = stuId && (a.studentId || "").trim().toUpperCase() === stuId;
-      if (sameEmail || sameId) {
+      if ((emailLow && (a.email || "").trim().toLowerCase() === emailLow) || (stuId && (a.studentId || "").trim().toUpperCase() === stuId)) {
         a.temporaryPassword = "";
         a.mustChangePassword = false;
       }
@@ -321,10 +311,7 @@
   
   function healLoggedInStudentSchool(callback) {
     let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-    if (!student) {
-      if (callback) callback();
-      return;
-    }
+    if (!student) { if (callback) callback(); return; }
     
     function applyRepair() {
       let emailLow = (student.email || "").trim().toLowerCase();
@@ -363,6 +350,9 @@
         if (!student.photo && (match.photo || match.passport)) student.photo = match.photo || match.passport;
         if (!student.passport && (match.passport || match.photo)) student.passport = match.passport || match.photo;
         if (!student.studentId && match.studentId) student.studentId = match.studentId;
+        if (match.matricNumber) student.matricNumber = match.matricNumber;
+        if (match.officialAdmissionNumber) student.officialAdmissionNumber = match.officialAdmissionNumber;
+        if (match.feeCleared) student.feeCleared = true;
       }
       
       localStorage.setItem("loggedInStudent", JSON.stringify(student));
@@ -375,50 +365,71 @@
         asooDb.collection("asoo_platform_data").doc("studentAccounts").get(),
         asooDb.collection("asoo_platform_data").doc("institutionProfiles").get(),
         asooDb.collection("asoo_platform_data").doc("schools").get(),
-        asooDb.collection("asoo_platform_data").doc("courseBank").get()
+        asooDb.collection("asoo_platform_data").doc("courseBank").get(),
+        asooDb.collection("asoo_platform_data").doc("feeBank").get(),
+        asooDb.collection("asoo_platform_data").doc("schoolBankAccounts").get()
       ]).then(function(docs) {
-        let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools", "courseBank"];
+        let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools", "courseBank", "feeBank", "schoolBankAccounts"];
         docs.forEach(function(d, idx) {
           if (d.exists && d.data().data) localStorage.setItem(keys[idx], d.data().data);
         });
         applyRepair();
-      }).catch(function() {
-        applyRepair();
-      });
+      }).catch(function() { applyRepair(); });
     } else {
       applyRepair();
     }
   }
-  function fixStudentPortalCardFields() {
+  function enforceUnpaidFeePortalLock() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return false;
+  if (typeof hasStudentClearedSchoolFees === "function" && hasStudentClearedSchoolFees(student)) {
+    return false;
+  }
+  
+  let schoolName = (student.institution || student.school || "Your School").trim();
+  let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission Number";
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(schoolName, "Mandatory School Fee Clearance Gate") :
+    "";
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>🔒 School Fee Payment Required</h2>';
+  html += '<p>Welcome, <b>' + (student.fullName || "Student") + '</b>. Your admission to <b>' + schoolName + '</b> is approved, but your Student Dashboard and official <b>' + numLabel + '</b> remain locked until your school fees are paid and confirmed by the School Bursary.</p><hr>';
+  html += '<button onclick="studentFeePortal()" style="width:100%;padding:16px;font-size:18px;background:#fd7e14;color:white;border:none;border-radius:8px;cursor:pointer;margin-bottom:10px;">💰 Pay School Fees & Upload Receipt</button>';
+  html += '<button onclick="location.reload()" style="width:100%;padding:12px;font-size:16px;background:#003366;color:white;border:none;border-radius:8px;cursor:pointer;">🔄 Refresh Clearance Status</button>';
+  html += '</div>';
+  
+  document.getElementById("app").innerHTML = html;
+  return true;
+}
+
+function fixStudentPortalCardFields() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
   
-  let nameVal = student.fullName || student.name || "Student";
-  let instVal = student.institution || student.school || "Not Set";
-  let deptVal = student.department || "General";
-  let progVal = student.programme || "General";
-  let lvlVal = student.level || "100 Level";
-  let pName = student.parentName || "Not Set";
-  let pPhone = student.parentPhone || "Not Set";
-  let pEmail = student.parentEmail || "Not Set";
+  let schoolName = (student.institution || student.school || "Not Set").trim();
+  let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
+  let officialNo = typeof getStudentOfficialNumber === "function" ? getStudentOfficialNumber(student) : (student.matricNumber || student.officialAdmissionNumber || "");
   
-  let nameEl = document.getElementById("profileName");
-  let instEl = document.getElementById("profileInstitution");
-  let deptEl = document.getElementById("profileDepartment");
-  let progEl = document.getElementById("profileProgramme");
-  let lvlEl = document.getElementById("profileLevel");
-  let pNameEl = document.getElementById("profileParentName");
-  let pPhoneEl = document.getElementById("profileParentPhone");
-  let pEmailEl = document.getElementById("profileParentEmail");
+  let lblEl = document.getElementById("profileOfficialNoLabel");
+  let noEl = document.getElementById("profileOfficialNo");
+  if (lblEl) lblEl.textContent = numLabel;
+  if (noEl) noEl.textContent = officialNo || "Pending Fee Clearance";
   
-  if (nameEl) nameEl.textContent = nameVal;
-  if (instEl) instEl.textContent = instVal;
-  if (deptEl) deptEl.textContent = deptVal;
-  if (progEl) progEl.textContent = progVal;
-  if (lvlEl) lvlEl.textContent = lvlVal;
-  if (pNameEl) pNameEl.textContent = pName;
-  if (pPhoneEl) pPhoneEl.textContent = pPhone;
-  if (pEmailEl) pEmailEl.textContent = pEmail;
+  let fields = {
+    profileName: student.fullName || student.name || "Student",
+    profileInstitution: schoolName,
+    profileDepartment: student.department || "General",
+    profileProgramme: student.programme || "General",
+    profileLevel: student.level || "100 Level",
+    profileParentName: student.parentName || "Not Set",
+    profileParentPhone: student.parentPhone || "Not Set",
+    profileParentEmail: student.parentEmail || "Not Set"
+  };
+  Object.keys(fields).forEach(function(id) {
+    let el = document.getElementById(id);
+    if (el) el.textContent = fields[id];
+  });
   
   let appEl = document.getElementById("app");
   if (appEl && appEl.innerHTML.indexOf("undefined") !== -1) {
@@ -433,6 +444,8 @@ function viewResults() {
   let myEmail = (student.email || "").trim().toLowerCase();
   let myName = (student.fullName || "").trim().toLowerCase();
   let mySchool = (student.institution || student.school || "").trim();
+  let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(mySchool) : "Matric / Admission No";
+  let officialNo = typeof getStudentOfficialNumber === "function" ? getStudentOfficialNumber(student) : "";
   
   let mine = all.filter(function(r) {
     let rSchool = (r.institution || r.school || "").trim().toLowerCase();
@@ -445,7 +458,8 @@ function viewResults() {
     buildSchoolBrandBanner(mySchool, "Official Examination Result Sheet") :
     "";
   
-  let html = '<div class="card">' + banner + '<h2>📊 My CBT Results</h2>';
+  let html = '<div class="card">' + banner + '<h2>📋 My CBT Results</h2>';
+  if (officialNo) html += '<p><b>' + numLabel + ':</b> ' + officialNo + '</p>';
   if (mine.length === 0) {
     html += '<p>No CBT results recorded yet.</p>';
   } else {
@@ -462,9 +476,6 @@ function viewResults() {
       html += '<p><b>Score:</b> ' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</p>';
       html += '<p><b>Date:</b> ' + (r.date || "N/A") + '</p>';
       html += '<p><b>Official Status:</b> ' + badge + '</p>';
-      if (r.status === "Declined" && r.declineReason) {
-        html += '<p style="color:#dc3545;"><small><b>Reason:</b> ' + r.declineReason + '</small></p>';
-      }
       html += '</div>';
     }
   }
@@ -477,25 +488,19 @@ function isolateStudentCoursesAndProfile() {
   if (!student) return;
   
   let mySchool = (student.institution || student.school || "").trim();
-  if (mySchool && !student.institution) {
-    student.institution = mySchool;
-    localStorage.setItem("loggedInStudent", JSON.stringify(student));
-  }
-  
   if (typeof renderStudentInstitutionBanner === "function") {
     renderStudentInstitutionBanner();
   }
   
-  let allCourses = JSON.parse(localStorage.getItem("courseBank")) || [];
-  let schoolCourses = allCourses.filter(function(c) {
-    if (!c || typeof c !== "object") return false;
-    let cSchool = (c.institution || c.school || "").trim().toLowerCase();
-    return mySchool && cSchool === mySchool.toLowerCase();
-  });
+  let schoolCourses = typeof getStudentProgramCurriculum === "function" ?
+    getStudentProgramCurriculum(student) :
+    (JSON.parse(localStorage.getItem("courseBank")) || []).filter(function(c) {
+      return c && mySchool && (c.institution || c.school || "").trim().toLowerCase() === mySchool.toLowerCase();
+    });
   
   let courseSelect = document.getElementById("course");
   if (courseSelect) {
-    let opts = '<option value="">-- Select Your School Course --</option>';
+    let opts = '<option value="">-- Select Your Course / Subject --</option>';
     schoolCourses.forEach(function(c) {
       let title = c.name || c.courseName || "";
       if (title) opts += '<option value="' + title + '">' + title + '</option>';
@@ -506,8 +511,8 @@ function isolateStudentCoursesAndProfile() {
   let availBox = document.getElementById("availableCourses");
   if (availBox) {
     availBox.innerHTML = schoolCourses.length > 0 ?
-      "<p><b>Available Courses (" + mySchool + "):</b> " + schoolCourses.length + "</p>" :
-      "<p style='color:#666;'>No practice courses added by " + (mySchool || "your school") + " yet.</p>";
+      "<p><b>Programme Courses (" + mySchool + "):</b> " + schoolCourses.length + "</p>" :
+      "<p style='color:#666;'>No courses/subjects added for your programme yet.</p>";
   }
 }
 
@@ -518,7 +523,6 @@ function resolveStudentPassportUrl(student) {
   
   let emailLow = (student.email || "").trim().toLowerCase();
   let stuId = (student.studentId || "").trim().toUpperCase();
-  
   let pools = []
     .concat(JSON.parse(localStorage.getItem("studentProfiles")) || [])
     .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
@@ -528,20 +532,9 @@ function resolveStudentPassportUrl(student) {
   for (let i = 0; i < pools.length; i++) {
     let rec = pools[i];
     if (!rec || typeof rec !== "object") continue;
-    let same =
-      (stuId && (rec.studentId || "").trim().toUpperCase() === stuId) ||
-      (emailLow && (rec.email || "").trim().toLowerCase() === emailLow);
-    if (!same) continue;
-    
-    let foundImg = rec.passport || rec.photo || rec.profilePic || rec.image || rec.avatar || "";
-    if (foundImg && String(foundImg).indexOf("data:image") === 0) return foundImg;
-    
-    if (Array.isArray(rec.documents)) {
-      let docPic = rec.documents.find(function(d) {
-        return d && d.dataUrl && String(d.dataUrl).indexOf("data:image") === 0 &&
-          /passport|photo|picture/i.test(d.name || d.title || "");
-      });
-      if (docPic) return docPic.dataUrl;
+    if ((stuId && (rec.studentId || "").trim().toUpperCase() === stuId) || (emailLow && (rec.email || "").trim().toLowerCase() === emailLow)) {
+      let foundImg = rec.passport || rec.photo || rec.profilePic || rec.image || rec.avatar || "";
+      if (foundImg && String(foundImg).indexOf("data:image") === 0) return foundImg;
     }
   }
   return "";
@@ -551,24 +544,22 @@ function printMyStudentIdCard() {
     if (!student) return;
 
     let schoolName = (student.institution || student.school || "ASOO Education Platform").trim();
+    let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
+    let officialNo = (typeof getStudentOfficialNumber === "function" ? getStudentOfficialNumber(student) : "") || student.studentId || "Pending";
+
     let prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(schoolName) || {}) : {};
     let theme = prof.themeColor || "#003366";
     let logoImg = prof.badge
-      ? '<img src="' + prof.badge + '" alt="School Logo" style="width:68px;height:68px;object-fit:contain;background:white;padding:4px;border-radius:10px;">'
+      ? '<img src="' + prof.badge + '" alt="School Logo" style="width:64px;height:64px;object-fit:contain;background:white;padding:4px;border-radius:10px;">'
       : '';
     let mottoText = prof.motto
       ? '<p style="margin:2px 0;font-style:italic;font-size:12px;opacity:0.95;">"' + prof.motto + '"</p>'
       : '';
 
     let passportUrl = resolveStudentPassportUrl(student);
-    if (passportUrl && student.passport !== passportUrl) {
-      student.passport = passportUrl;
-      localStorage.setItem("loggedInStudent", JSON.stringify(student));
-    }
-
     let photoHtml = passportUrl
-      ? '<img src="' + passportUrl + '" alt="Student Photo" style="width:94px;height:94px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">'
-      : '<div style="width:94px;height:94px;border:2px dashed ' + theme + ';border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;">No Passport<br>(Add in My Profile)</div>';
+      ? '<img src="' + passportUrl + '" alt="Student Photo" style="width:90px;height:90px;object-fit:cover;border-radius:10px;border:2px solid ' + theme + ';">'
+      : '<div style="width:90px;height:90px;border:2px dashed ' + theme + ';border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#555;text-align:center;">No Passport</div>';
 
     let contactLine = [prof.address, prof.phone, prof.email].filter(Boolean).join(" • ") || "Contact School Registry Office";
     let guardianLine = student.parentName
@@ -596,7 +587,7 @@ function printMyStudentIdCard() {
     html += '<div style="flex-shrink:0;">' + photoHtml + '</div>';
     html += '<div style="font-size:14px;line-height:1.55;">';
     html += '<p style="margin:0;"><b>Name:</b> ' + (student.fullName || "Student") + '</p>';
-    html += '<p style="margin:0;"><b>Student ID:</b> <span style="color:' + theme + ';font-weight:bold;">' + (student.studentId || "Pending") + '</span></p>';
+    html += '<p style="margin:0;"><b>' + numLabel + ':</b> <span style="color:' + theme + ';font-weight:bold;">' + officialNo + '</span></p>';
     html += '<p style="margin:0;"><b>Department:</b> ' + (student.department || "General") + '</p>';
     html += '<p style="margin:0;"><b>Programme:</b> ' + (student.programme || "General") + '</p>';
     html += '<p style="margin:0;"><b>Level:</b> ' + (student.level || "100 Level") + '</p>';
@@ -613,8 +604,8 @@ function printMyStudentIdCard() {
     html += '</div>';
 
     html += '<div style="padding:16px;font-size:13px;line-height:1.6;color:#222;">';
-    html += '<p style="margin:0 0 8px 0;">1. This card remains the official property of <b>' + schoolName + '</b> and must be presented on request during lectures, library visits, and CBT examinations.</p>';
-    html += '<p style="margin:0 0 8px 0;">2. This card is strictly non-transferable. If found, please return it to the School Registry or contact us below.</p>';
+    html += '<p style="margin:0 0 8px 0;">1. This card remains the official property of <b>' + schoolName + '</b> and must be presented during lectures, library visits, and CBT examinations.</p>';
+    html += '<p style="margin:0 0 8px 0;">2. Non-transferable. If found, please return to the School Registry or contact us below.</p>';
     html += '<div style="background:#f8f9fa;border:1px solid #ddd;border-radius:8px;padding:10px;margin:10px 0;">';
     html += '<p style="margin:0 0 4px 0;"><b>Emergency / Guardian:</b> ' + guardianLine + '</p>';
     html += '<p style="margin:0;"><b>School Contact:</b> ' + contactLine + '</p>';
@@ -624,7 +615,7 @@ function printMyStudentIdCard() {
     html += '<div style="text-align:center;width:46%;">' + schoolSigImg + '<div style="border-top:1px solid #333;padding-top:4px;font-size:11px;">Registrar / Principal</div></div>';
     html += '</div>';
     html += '<div style="margin-top:12px;text-align:center;font-family:monospace;font-size:13px;letter-spacing:3px;background:#eef2f6;padding:6px;border-radius:6px;color:' + theme + ';">';
-    html += '|||| ' + (student.studentId || "ASOO-STUDENT") + ' ||||';
+    html += '|||| ' + officialNo + ' ||||';
     html += '</div></div></div></div><br>';
 
     html += '<button class="no-print-btn" onclick="window.print()" style="background:#28a745;color:white;">🖨 Print Front & Back ID Card</button> ';
@@ -640,6 +631,7 @@ function printMyStudentIdCard() {
     }
     if (enforceStudentFirstPasswordChange()) return;
     healLoggedInStudentSchool(function() {
+      if (enforceUnpaidFeePortalLock()) return;
       fixStudentPortalCardFields();
       isolateStudentCoursesAndProfile();
       loadStudentSchoolMemos();
