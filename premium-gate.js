@@ -159,43 +159,53 @@ function canSchoolUsePremiumOffice(schoolName) {
 function showSchoolUpgradeGateAlert(featureTitle) {
   alert(
     "🔒 " + featureTitle + " is a School Premium Pro feature.\n\n" +
-    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Role Offices, Staff Manager, Exam Hall, Certificates, and Unlimited Students."
+    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Office Bank, Staff Manager, Batch Exams, Clearance, and Unlimited Students."
   );
   if (typeof schoolSubscriptionPortal === "function") {
     schoolSubscriptionPortal();
   }
 }
 
-window.addEventListener("load", function() {
-  if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
-  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if (!mySchool) return;
-  if (canSchoolUsePremiumOffice(mySchool)) return;
-  
-  var lockedKeywords = [
-    "office manager", "office bank",
-    "staff manager",
-    "certificate", "transcript",
-    "exam batch", "scheduled exam",
-    "memo", "notice"
-  ];
-  
-  var badgeHtml = ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold;">🔒 Pro</span>';
-  
-  var buttons = document.querySelectorAll(".navigation-row button, #app button");
-  buttons.forEach(function(btn) {
-    var txt = (btn.textContent || "").toLowerCase();
-    var isLocked = lockedKeywords.some(function(kw) { return txt.indexOf(kw) !== -1; });
-    if (!isLocked) return;
+(function initSchoolAdminOfficeLocks() {
+  function applyLocks() {
+    if (typeof isSuperAdmin === "function" && isSuperAdmin()) return;
+    var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+    if (!mySchool) return;
+    if (canSchoolUsePremiumOffice(mySchool)) return;
     
-    var cleanTitle = btn.textContent.trim();
-    if (btn.innerHTML.indexOf("🔒 Pro") === -1) {
-      btn.innerHTML = cleanTitle + badgeHtml;
-    }
-    btn.onclick = function(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      showSchoolUpgradeGateAlert(cleanTitle);
-    };
-  });
-});
+    var lockedKeywords = [
+      "office bank", "office manager",
+      "staff manager",
+      "batch exams", "easy cbt",
+      "clearance",
+      "certificate", "transcript", "memo"
+    ];
+    
+    var badgeHtml = ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 7px;border-radius:10px;font-size:11px;font-weight:bold;">🔒 Pro</span>';
+    
+    var buttons = document.querySelectorAll("button");
+    buttons.forEach(function(btn) {
+      if (btn.closest("header") || btn.id === "logoutBtn") return;
+      var txt = (btn.textContent || "").toLowerCase();
+      var isLocked = lockedKeywords.some(function(kw) { return txt.indexOf(kw) !== -1; });
+      if (!isLocked) return;
+      
+      var cleanTitle = btn.textContent.replace("🔒 Pro", "").trim();
+      if (btn.innerHTML.indexOf("🔒 Pro") === -1) {
+        btn.innerHTML = cleanTitle + badgeHtml;
+      }
+      btn.onclick = function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        showSchoolUpgradeGateAlert(cleanTitle);
+      };
+    });
+  }
+  
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyLocks);
+  } else {
+    applyLocks();
+  }
+  setTimeout(applyLocks, 600);
+})();

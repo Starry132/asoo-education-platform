@@ -19,19 +19,24 @@ const PRIVATE_SCHOOL_KEYS = [
 ];
 
 function getActiveUserSchool() {
-  const student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (student && (student.institution || student.school)) {
-    return (student.institution || student.school).trim();
+  if (isSuperAdmin()) return "";
+  
+  let schoolAdmin = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
+  if (schoolAdmin && (schoolAdmin.institution || schoolAdmin.school || schoolAdmin.schoolName)) {
+    let sName = (schoolAdmin.institution || schoolAdmin.school || schoolAdmin.schoolName).trim();
+    localStorage.setItem("institution", sName);
+    localStorage.setItem("schoolName", sName);
+    return sName;
   }
   
-  const staff = JSON.parse(localStorage.getItem("loggedInStaff") || "null");
+  let staff = JSON.parse(localStorage.getItem("loggedInStaff") || "null");
   if (staff && (staff.institution || staff.school)) {
     return (staff.institution || staff.school).trim();
   }
   
-  const schoolAdmin = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "null");
-  if (schoolAdmin && (schoolAdmin.institution || schoolAdmin.school)) {
-    return (schoolAdmin.institution || schoolAdmin.school).trim();
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (student && (student.institution || student.school)) {
+    return (student.institution || student.school).trim();
   }
   
   return "";
