@@ -607,33 +607,89 @@ function enterScheduledBatch(examId, batchIdx) {
     return;
   }
   
-  var enteredPin = (prompt("Enter the 6-character Hall PIN for " + b.name + ":") || "").trim().toUpperCase();
-  if (enteredPin !== b.pin) {
-    alert("❌ Incorrect Batch PIN.");
+  // Step 1: Verify 6-character Batch Hall PIN
+  var enteredHallPin = (prompt("Step 1 of 2 — Enter the 6-character Hall PIN for " + b.name + ":") || "").trim().toUpperCase();
+  if (!enteredHallPin) return;
+  if (enteredHallPin !== b.pin) {
+    alert("❌ Incorrect Batch Hall PIN.");
     return;
   }
   
-  b.entered = b.entered || [];
-  if (b.entered.indexOf(studentKey) === -1) {
-    if (b.entered.length >= b.maxSeats) {
-      alert("⛔ All " + b.maxSeats + " computer seats for " + b.name + " are full. Wait for the next batch.");
+  // Step 2: Verify single-use EXM-XXXXXX Examination Scratch-Card PIN
+  var enteredScratchPin = (prompt("Step 2 of 2 — Enter your Examination Scratch-Card PIN (e.g. EXM-123456):") || "").trim().toUpperCase();
+  if (!enteredScratchPin) return;
+  
+  function verifyScratchCardAndLaunch() {
+    var premData = JSON.parse(localStorage.getItem("premiumBank") || "{}");
+    var pins = Array.isArray(premData.accessPins) ? premData.accessPins : [];
+    var pinObj = pins.find(function(p) {
+      return (p.pin || "").trim().toUpperCase() === enteredScratchPin;
+    });
+    
+    if (!pinObj || (pinObj.pinType !== "Examination Scratch Card" && enteredScratchPin.indexOf("EXM-") !== 0)) {
+      alert("❌ Invalid Examination Scratch-Card PIN. Please enter a valid EXM-XXXXXX card PIN.");
       return;
     }
-    b.entered.push(studentKey);
-    saveScheduledExams(all);
+    if (pinObj.used) {
+      alert("❌ This Examination Scratch-Card PIN (" + enteredScratchPin + ") has already been used.");
+      return;
+    }
+    
+    b.entered = b.entered || [];
+    if (b.entered.indexOf(studentKey) === -1) {
+      if (b.entered.length >= b.maxSeats) {
+        alert("⛔ All " + b.maxSeats + " computer seats for " + b.name + " are full. Wait for the next batch.");
+        return;
+      }
+      b.entered.push(studentKey);
+      saveScheduledExams(all);
+    }
+    
+    // Mark EXM-XXXXXX Scratch-Card PIN as used
+    var officialNo = student.matricNumber || student.officialAdmissionNumber || student.studentId || student.email || "";
+    pinObj.used = true;
+    pinObj.usedBy = (student.fullName || "Student") + " (" + officialNo + ") — " + ex.course;
+    pinObj.usedAt = new Date().toLocaleDateString();
+    
+    var premJson = JSON.stringify(premData);
+    localStorage.setItem("premiumBank", premJson);
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("premiumBank").set({
+        data: premJson,
+        updatedAt: new Date().toISOString()
+      }).catch(function() {});
+      asooDb.collection("asoo_platform_data").doc(EXAM_BATCH_KEY).set({
+        data: JSON.stringify(all),
+        updatedAt: new Date().toISOString()
+      }).catch(function() {});
+    }
+    
+    var batchEndMs = new Date(b.end).getTime();
+    var personalEndMs = Date.now() + ex.durationMins * 60 * 1000;
+    startEasyRunner({
+      isRealExam: true,
+      examId: ex.id,
+      studentKey: studentKey,
+      title: ex.title,
+      course: ex.course,
+      questions: ex.questions.slice(),
+      endTime: Math.min(batchEndMs, personalEndMs)
+    });
   }
   
-  var batchEndMs = new Date(b.end).getTime();
-  var personalEndMs = Date.now() + ex.durationMins * 60 * 1000;
-  startEasyRunner({
-    isRealExam: true,
-    examId: ex.id,
-    studentKey: studentKey,
-    title: ex.title,
-    course: ex.course,
-    questions: ex.questions.slice(),
-    endTime: Math.min(batchEndMs, personalEndMs)
-  });
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("premiumBank").get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem("premiumBank", doc.data().data);
+      }
+      verifyScratchCardAndLaunch();
+    }).catch(function() {
+      verifyScratchCardAndLaunch();
+    });
+  } else {
+    verifyScratchCardAndLaunch();
+  }
 }
 
 function launchEasyPractice(setId) {
@@ -872,3 +928,105 @@ function submitEasyRunner() {
     wrapStartFn("launchBatchExam");
   });
 })();
+window.enterScheduledBatch = function(examId, batchIdx) {
+  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  var studentKey = (student.studentId || student.email || student.fullName).trim().toLowerCase();
+  
+  var all = getScheduledExams();
+  var ex = all.find(function(item) { return item.id === examId; });
+  if (!ex || !ex.batches[batchIdx]) return;
+  var b = ex.batches[batchIdx];
+  
+  if ((ex.submittedBy || []).indexOf(studentKey) !== -1) {
+    alert("⛔ You have already completed this exam.");
+    return;
+  }
+  
+  var now = Date.now();
+  if (now < new Date(b.start).getTime() || now > new Date(b.end).getTime()) {
+    alert("🔒 This batch is outside its scheduled exam time.");
+    return;
+  }
+  
+  var enteredHallPin = (prompt("Step 1 of 2 — Enter the 6-character Hall PIN for " + b.name + ":") || "").trim().toUpperCase();
+  if (!enteredHallPin) return;
+  if (enteredHallPin !== b.pin) {
+    alert("❌ Incorrect Batch Hall PIN.");
+    return;
+  }
+  
+  var enteredScratchPin = (prompt("Step 2 of 2 — Enter your Examination Scratch-Card PIN (e.g. EXM-123456):") || "").trim().toUpperCase();
+  if (!enteredScratchPin) return;
+  
+  function verifyScratchCardAndLaunch() {
+    var premData = JSON.parse(localStorage.getItem("premiumBank") || "{}");
+    var pins = Array.isArray(premData.accessPins) ? premData.accessPins : [];
+    var pinObj = pins.find(function(p) {
+      return (p.pin || "").trim().toUpperCase() === enteredScratchPin;
+    });
+    
+    if (!pinObj || (pinObj.pinType !== "Examination Scratch Card" && enteredScratchPin.indexOf("EXM-") !== 0)) {
+      alert("❌ Invalid Examination Scratch-Card PIN. Please enter a valid EXM-XXXXXX card PIN.");
+      return;
+    }
+    if (pinObj.used) {
+      alert("❌ This Examination Scratch-Card PIN (" + enteredScratchPin + ") has already been used.");
+      return;
+    }
+    
+    b.entered = b.entered || [];
+    if (b.entered.indexOf(studentKey) === -1) {
+      if (b.entered.length >= b.maxSeats) {
+        alert("⛔ All " + b.maxSeats + " computer seats for " + b.name + " are full. Wait for the next batch.");
+        return;
+      }
+      b.entered.push(studentKey);
+      saveScheduledExams(all);
+    }
+    
+    var officialNo = student.matricNumber || student.officialAdmissionNumber || student.studentId || student.email || "";
+    pinObj.used = true;
+    pinObj.usedBy = (student.fullName || "Student") + " (" + officialNo + ") — " + ex.course;
+    pinObj.usedAt = new Date().toLocaleDateString();
+    
+    var premJson = JSON.stringify(premData);
+    localStorage.setItem("premiumBank", premJson);
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("premiumBank").set({
+        data: premJson,
+        updatedAt: new Date().toISOString()
+      }).catch(function() {});
+      asooDb.collection("asoo_platform_data").doc(EXAM_BATCH_KEY).set({
+        data: JSON.stringify(all),
+        updatedAt: new Date().toISOString()
+      }).catch(function() {});
+    }
+    
+    var batchEndMs = new Date(b.end).getTime();
+    var personalEndMs = Date.now() + ex.durationMins * 60 * 1000;
+    startEasyRunner({
+      isRealExam: true,
+      examId: ex.id,
+      studentKey: studentKey,
+      title: ex.title,
+      course: ex.course,
+      questions: ex.questions.slice(),
+      endTime: Math.min(batchEndMs, personalEndMs)
+    });
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("premiumBank").get().then(function(doc) {
+      if (doc.exists && doc.data().data) {
+        localStorage.setItem("premiumBank", doc.data().data);
+      }
+      verifyScratchCardAndLaunch();
+    }).catch(function() {
+      verifyScratchCardAndLaunch();
+    });
+  } else {
+    verifyScratchCardAndLaunch();
+  }
+};
