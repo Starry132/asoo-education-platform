@@ -454,12 +454,25 @@ function viewResults() {
       (myName && (r.student || "").trim().toLowerCase() === myName);
   });
   
+  let prof = typeof getSchoolBranding === "function" ? (getSchoolBranding(mySchool) || {}) : {};
   let banner = typeof buildSchoolBrandBanner === "function" ?
-    buildSchoolBrandBanner(mySchool, "Official Examination Result Sheet") :
+    buildSchoolBrandBanner(mySchool, "Official Statement of Examination Results") :
     "";
   
-  let html = '<div class="card">' + banner + '<h2>📋 My CBT Results</h2>';
-  if (officialNo) html += '<p><b>' + numLabel + ':</b> ' + officialNo + '</p>';
+  let sigBlock = (prof.signature && String(prof.signature).indexOf("data:image") === 0) ?
+    '<div style="margin-top:24px;text-align:right;padding-right:10px;"><img src="' + prof.signature + '" style="max-width:150px;height:46px;object-fit:contain;"><br><span style="border-top:1px solid #333;padding-top:4px;font-size:12px;font-weight:bold;">Registrar / Principal</span></div>' :
+    '';
+  
+  let html = '<div class="card" id="officialResultSheet" data-logo-stamped="1">';
+  html += '<style>@media print { * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } body * { visibility: hidden; } #officialResultSheet, #officialResultSheet * { visibility: visible; } #officialResultSheet { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: none !important; } .no-print-btn { display: none !important; } }</style>';
+  html += banner;
+  html += '<h2 style="margin-top:0;">📋 Official Examination Result Sheet</h2>';
+  html += '<div style="background:#f8f9fa;border:1px solid #ddd;border-radius:8px;padding:12px;margin-bottom:14px;font-size:14px;line-height:1.6;">';
+  html += '<p style="margin:0;"><b>Student Name:</b> ' + (student.fullName || "Student") + '</p>';
+  if (officialNo) html += '<p style="margin:0;"><b>' + numLabel + ':</b> <span style="color:#003366;font-weight:bold;">' + officialNo + '</span></p>';
+  html += '<p style="margin:0;"><b>Department:</b> ' + (student.department || "General") + ' • <b>Programme:</b> ' + (student.programme || "General") + ' • <b>Level:</b> ' + (student.level || "100 Level") + '</p>';
+  html += '</div>';
+  
   if (mine.length === 0) {
     html += '<p>No CBT results recorded yet.</p>';
   } else {
@@ -471,15 +484,21 @@ function viewResults() {
           '<span style="color:#dc3545;font-weight:bold;">❌ Declined / Rejected</span>' :
           '<span style="color:#b45309;font-weight:bold;">🟡 Pending Office Ratification</span>');
       
-      html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;">';
-      html += '<p><b>Course:</b> ' + (r.course || "General") + '</p>';
-      html += '<p><b>Score:</b> ' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</p>';
-      html += '<p><b>Date:</b> ' + (r.date || "N/A") + '</p>';
-      html += '<p><b>Official Status:</b> ' + badge + '</p>';
+      html += '<div style="border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:8px;break-inside:avoid;">';
+      html += '<p style="margin:0 0 4px 0;"><b>Course / Subject:</b> ' + (r.course || "General") + '</p>';
+      html += '<p style="margin:0 0 4px 0;"><b>Score:</b> ' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</p>';
+      html += '<p style="margin:0 0 4px 0;"><b>Date:</b> ' + (r.date || "N/A") + '</p>';
+      html += '<p style="margin:0;"><b>Official Status:</b> ' + badge + '</p>';
+      if (r.status === "Declined" && r.declineReason) {
+        html += '<p style="margin:4px 0 0 0;color:#dc3545;"><small><b>Reason:</b> ' + r.declineReason + '</small></p>';
+      }
       html += '</div>';
     }
   }
-  html += '<button onclick="location.reload()">🏠 Dashboard</button></div>';
+  
+  html += sigBlock;
+  html += '<br><button class="no-print-btn" onclick="window.print()" style="background:#28a745;color:white;">🖨 Print / Save Official Result PDF</button> ';
+  html += '<button class="no-print-btn" onclick="location.reload()">🏠 Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
 }
 
