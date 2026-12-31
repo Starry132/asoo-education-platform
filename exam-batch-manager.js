@@ -809,3 +809,66 @@ function submitEasyRunner() {
     '<button onclick="location.reload()">🏠 Dashboard</button>' +
     '</div>';
 }
+/* =========================================
+   EXAMINATION SCRATCH-CARD PIN GATE (EXM-XXXXXX)
+========================================= */
+
+(function hookExamPinVerification() {
+  function wrapStartFn(fnName) {
+    if (typeof window[fnName] !== "function") return;
+    var orig = window[fnName];
+    window[fnName] = function() {
+      var args = arguments;
+      var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+      if (!student) return orig.apply(this, args);
+      
+      var entered = prompt("🔑 Enter Your Examination Scratch-Card PIN (e.g. EXM-123456) to start this official exam:");
+      if (!entered) return;
+      var code = entered.trim().toUpperCase();
+      
+      function checkAndStart() {
+        var data = typeof getPremiumData === "function" ? getPremiumData() : (JSON.parse(localStorage.getItem("premiumBank")) || {});
+        var pins = Array.isArray(data.accessPins) ? data.accessPins : [];
+        var pinObj = pins.find(function(p) { return (p.pin || "").toUpperCase() === code; });
+        
+        if (!pinObj || (pinObj.pinType !== "Examination Scratch Card" && code.indexOf("EXM-") !== 0)) {
+          alert("❌ Invalid Examination PIN. Please enter a valid EXM-XXXXXX scratch-card PIN.");
+          return;
+        }
+        if (pinObj.used) {
+          alert("❌ This Examination PIN has already been used.");
+          return;
+        }
+        
+        pinObj.used = true;
+        pinObj.usedBy = (student.fullName || "Student") + " (" + (student.matricNumber || student.studentId || student.email) + ")";
+        pinObj.usedAt = new Date().toLocaleDateString();
+        
+        var premJson = JSON.stringify(data);
+        localStorage.setItem("premiumBank", premJson);
+        if (typeof asooDb !== "undefined" && asooDb) {
+          asooDb.collection("asoo_platform_data").doc("premiumBank").set({
+            data: premJson,
+            updatedAt: new Date().toISOString()
+          }).catch(function() {});
+        }
+        orig.apply(null, args);
+      }
+      
+      if (typeof asooDb !== "undefined" && asooDb) {
+        asooDb.collection("asoo_platform_data").doc("premiumBank").get().then(function(doc) {
+          if (doc.exists && doc.data().data) localStorage.setItem("premiumBank", doc.data().data);
+          checkAndStart();
+        }).catch(function() { checkAndStart(); });
+      } else {
+        checkAndStart();
+      }
+    };
+  }
+  
+  window.addEventListener("load", function() {
+    wrapStartFn("startScheduledBatchExam");
+    wrapStartFn("startEasyCbtExam");
+    wrapStartFn("launchBatchExam");
+  });
+})();

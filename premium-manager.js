@@ -916,3 +916,59 @@ window.activateSchoolPremiumPin = function() {
   var obs = new MutationObserver(mountBox);
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 })();
+/* =========================================
+   EXAMINATION SCRATCH-CARD PIN GENERATOR (EXM-XXXXXX)
+========================================= */
+
+window.generateAccessPins = function() {
+  let countEl = document.getElementById("pinCountInput");
+  let noteEl = document.getElementById("pinBatchNote");
+  let count = Math.min(50, Math.max(1, Number(countEl ? countEl.value : 1) || 1));
+  let note = (noteEl ? noteEl.value : "").trim() || "Official Examination PIN";
+  
+  let data = getPremiumData();
+  let created = [];
+  for (let i = 0; i < count; i++) {
+    let code = "EXM-" + Math.floor(100000 + Math.random() * 900000);
+    data.accessPins.push({
+      pin: code,
+      pinType: "Examination Scratch Card",
+      batchNote: note,
+      used: false,
+      usedBy: "",
+      createdAt: new Date().toLocaleDateString()
+    });
+    created.push(code);
+  }
+  
+  let premJson = JSON.stringify(data);
+  localStorage.setItem(PREMIUM_KEY, premJson);
+  
+  function done() {
+    alert("✅ Generated " + created.length + " Examination Scratch-Card PIN(s):\n\n" + created.join("\n"));
+    if (typeof premiumManager === "function") premiumManager();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+      data: premJson,
+      updatedAt: new Date().toISOString()
+    }).then(done).catch(function() { done(); });
+  } else {
+    done();
+  }
+};
+
+(function relabelSection3ToExamPins() {
+  var obs = new MutationObserver(function() {
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    var headings = appEl.querySelectorAll("h3");
+    headings.forEach(function(h) {
+      if ((h.textContent || "").indexOf("Generate Student Premium Access PINs") !== -1) {
+        h.textContent = "🔑 3. Generate Examination Scratch-Card PINs (EXM-XXXXXX)";
+      }
+    });
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+})();
