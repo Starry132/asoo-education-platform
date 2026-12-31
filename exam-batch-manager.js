@@ -1030,3 +1030,31 @@ window.enterScheduledBatch = function(examId, batchIdx) {
     verifyScratchCardAndLaunch();
   }
 };
+
+// Stamp student's official Matric / Admission Number onto every saved CBT result & sync to Firestore
+(function stampMatricOnSubmittedResults() {
+  var origSetItem = localStorage.setItem;
+  localStorage.setItem = function(key, val) {
+    if (key === "cbtResults" && typeof val === "string") {
+      try {
+        var list = JSON.parse(val);
+        var st = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+        if (Array.isArray(list) && list.length > 0 && st) {
+          var last = list[list.length - 1];
+          var offNo = st.matricNumber || st.officialAdmissionNumber || st.studentId || "";
+          if (last && !last.matricNumber && offNo) {
+            last.matricNumber = offNo;
+            val = JSON.stringify(list);
+          }
+          if (typeof asooDb !== "undefined" && asooDb) {
+            asooDb.collection("asoo_platform_data").doc("cbtResults").set({
+              data: val,
+              updatedAt: new Date().toISOString()
+            }).catch(function() {});
+          }
+        }
+      } catch (e) {}
+    }
+    return origSetItem.call(this, key, val);
+  };
+})();

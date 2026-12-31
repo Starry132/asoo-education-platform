@@ -461,3 +461,59 @@ window.declineCbtResultItem = function(index) {
     obs.observe(document.body, { childList: true, subtree: true });
   }
 })();
+
+// Display Matric / Admission Number on every School Admin CBT Result Card
+(function showMatricNumberOnAdminResultCards() {
+  function lookupOfficialNoForResult(res, cardText) {
+    if (res && res.matricNumber) return res.matricNumber;
+    var pools = []
+      .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+      .concat(JSON.parse(localStorage.getItem("studentBank")) || [])
+      .concat(JSON.parse(localStorage.getItem("applicantBank")) || []);
+    
+    var emailLow = res ? (res.studentEmail || "").trim().toLowerCase() : "";
+    var nameLow = res ? (res.student || "").trim().toLowerCase() : "";
+    
+    var found = pools.find(function(s) {
+      if (!s || typeof s !== "object") return false;
+      if (emailLow && (s.email || "").trim().toLowerCase() === emailLow) return true;
+      if (nameLow && (s.fullName || "").trim().toLowerCase() === nameLow) return true;
+      return cardText && s.fullName && cardText.toLowerCase().indexOf(s.fullName.trim().toLowerCase()) !== -1;
+    });
+    return found ? (found.matricNumber || found.officialAdmissionNumber || found.studentId || "Pending") : "Pending";
+  }
+  
+  var obs = new MutationObserver(function() {
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    var allResults = JSON.parse(localStorage.getItem("cbtResults")) || [];
+    var delBtns = appEl.querySelectorAll("button");
+    
+    delBtns.forEach(function(btn) {
+      if ((btn.textContent || "").indexOf("Delete Result") === -1) return;
+      var card = btn.closest("div");
+      if (!card || card.getAttribute("data-matric-shown") === "1") return;
+      card.setAttribute("data-matric-shown", "1");
+      
+      var match = (btn.getAttribute("onclick") || "").match(/\((\d+)\)/);
+      var idx = match ? Number(match[1]) : -1;
+      var resObj = idx >= 0 ? allResults[idx] : null;
+      var schoolName = (resObj && (resObj.institution || resObj.school)) || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "");
+      var label = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
+      var officialNo = lookupOfficialNoForResult(resObj, card.textContent || "");
+      
+      var p = document.createElement("p");
+      p.innerHTML = '<b>🆔 ' + label + ':</b> <span style="color:#003366;font-weight:bold;">' + officialNo + '</span>';
+      var firstP = card.querySelector("p");
+      if (firstP && firstP.nextSibling) {
+        card.insertBefore(p, firstP.nextSibling);
+      } else {
+        card.insertBefore(p, card.firstChild);
+      }
+    });
+  });
+  
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+})();
