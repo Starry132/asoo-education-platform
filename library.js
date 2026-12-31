@@ -1,205 +1,208 @@
-// ===============================
-// DIGITAL LIBRARY MODULE - PART 1
-// ===============================
+/* =========================================
+   STUDY LIBRARY MANAGER (STRICTLY SCHOOL-ISOLATED)
+========================================= */
 
-function getSchoolLibraryBooks() {
-  var allBooks = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!student) return allBooks;
-  
-  var mySchool = (student.institution || student.school || "").trim().toLowerCase();
-  if (!mySchool) return allBooks;
-  
-  return allBooks.filter(function(item) {
-    var itemSchool = (item.institution || item.school || "").trim().toLowerCase();
-    return itemSchool === mySchool;
-  });
+const LIBRARY_KEY = "libraryBank";
+
+function libSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 }
 
-function getSchoolLibraryCourses() {
-  var allCourses = JSON.parse(localStorage.getItem("courseBank")) || [];
-  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!student) return allCourses;
-  
-  var mySchool = (student.institution || student.school || "").trim().toLowerCase();
-  if (!mySchool) return allCourses;
-  
-  return allCourses.filter(function(c) {
-    var cSchool = (c.institution || c.school || "").trim().toLowerCase();
-    return cSchool === mySchool;
-  });
+function getLibraryMaterials() {
+  return JSON.parse(localStorage.getItem(LIBRARY_KEY)) || [];
 }
 
-function isLibraryLockedForCurrentStudent() {
-  if (typeof isPremiumGateEnabled === "function" && !isPremiumGateEnabled()) {
-    return false;
+function saveLibraryMaterials(list, callback) {
+  let jsonStr = JSON.stringify(list);
+  localStorage.setItem(LIBRARY_KEY, jsonStr);
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(LIBRARY_KEY).set({
+      data: jsonStr,
+      updatedAt: new Date().toISOString()
+    }).then(function() {
+      if (callback) callback();
+    }).catch(function() {
+      if (callback) callback();
+    });
+  } else {
+    if (callback) callback();
   }
-  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
-  if (!student) return false;
-  if (typeof isStudentPremium === "function" && isStudentPremium(student)) {
-    return false;
+}
+
+function libraryManager() {
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let all = getLibraryMaterials();
+  let scoped = (typeof isSuperAdmin === "function" && isSuperAdmin()) ?
+    all :
+    all.filter(function(m) { return m && mySchool && libSameSchool(m.institution || m.school, mySchool); });
+  
+  let banner = (mySchool && typeof buildSchoolBrandBanner === "function") ?
+    buildSchoolBrandBanner(mySchool, "School Study Library & E-Resources") :
+    "";
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>📚 Study Library Manager (' + scoped.length + ')</h2>';
+  html += '<p style="color:#666;">Materials uploaded here are private to <b>' + (mySchool || "each institution") + '</b>.</p><hr>';
+  
+  if (mySchool) {
+    html += '<h3>➕ Upload Study Material</h3>';
+    html += '<label><b>Course / Subject</b></label><br>';
+    html += '<input type="text" id="libCourse" placeholder="e.g. CSC 101 or Mathematics"><br><br>';
+    html += '<label><b>Material Title</b></label><br>';
+    html += '<input type="text" id="libTitle" placeholder="e.g. Lecture Note 1 - Introduction"><br><br>';
+    html += '<label><b>Material Type</b></label><br>';
+    html += '<select id="libType">';
+    html += '<option value="Lecture Note">Lecture Note</option>';
+    html += '<option value="Past Questions">Past Questions</option>';
+    html += '<option value="Textbook / PDF Link">Textbook / PDF Link</option>';
+    html += '<option value="Video Lesson Link">Video Lesson Link</option>';
+    html += '</select><br><br>';
+    html += '<label><b>External Link (Optional PDF / Drive / YouTube URL)</b></label><br>';
+    html += '<input type="text" id="libUrl" placeholder="https://..."><br><br>';
+    html += '<label><b>Or Write Study Notes / Content</b></label><br>';
+    html += '<textarea id="libContent" rows="5" placeholder="Paste lecture notes or study guide here..."></textarea><br><br>';
+    html += '<button onclick="saveLibraryMaterial()" style="background:#28a745;color:white;">💾 Publish to School Library</button><hr><br>';
   }
-  return true;
-}
-
-function buildLibraryBookCard(item, locked) {
-  var badge = locked ?
-    ' <span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:bold;vertical-align:middle;">🔒 Premium</span>' :
-    ' <span style="background:#d4edda;color:#155724;border:1px solid #28a745;padding:2px 8px;border-radius:12px;font-size:12px;font-weight:bold;vertical-align:middle;">⭐ Unlocked</span>';
   
-  var btnLabel = locked ? "🔒 Unlock Premium" : "📖 Open";
-  var btnStyle = locked ? ' style="background:#ff9800;color:white;"' : "";
+  html += '<h3>📖 Uploaded Materials (' + scoped.length + ')</h3>';
+  if (scoped.length === 0) {
+    html += '<p style="color:#666;">No study materials uploaded for ' + (mySchool || "this school") + ' yet.</p>';
+  } else {
+    for (let i = scoped.length - 1; i >= 0; i--) {
+      let m = scoped[i];
+      let realIdx = all.indexOf(m);
+      html += '<div style="border:1px solid #ddd;padding:14px;border-radius:10px;margin-bottom:12px;">';
+      html += '<h4 style="margin:0 0 6px 0;">📘 ' + m.title + '</h4>';
+      html += '<p style="margin:0 0 4px 0;"><b>Course:</b> ' + (m.course || "General") + ' • <b>Type:</b> ' + (m.type || "Note") + '</p>';
+      if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
+        html += '<p style="margin:0 0 4px 0;"><b>Institution:</b> ' + (m.institution || m.school || "Unknown") + '</p>';
+      }
+      html += '<button onclick="deleteLibraryMaterial(' + realIdx + ')" style="background:#dc3545;color:white;margin-top:6px;">🗑 Delete</button>';
+      html += '</div>';
+    }
+  }
   
-  var card = '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-  card += '<h3>' + item.title + badge + '</h3>';
-  card += '<p><b>Course:</b> ' + item.course + '</p>';
-  card += '<p><b>Type:</b> ' + item.type + '</p>';
-  card += '<button onclick="openStudentMaterial(' + item.id + ')"' + btnStyle + '>' + btnLabel + '</button>';
-  card += '</div>';
-  return card;
-}
-// ===============================
-// DIGITAL LIBRARY MODULE - PART 2
-// ===============================
-
-function digitalLibraryHome() {
-  var html = '<div class="library-container">';
-  html += '<div class="library-title">📚 Digital Library</div>';
-  html += '<div class="library-search">';
-  html += '<input type="text" placeholder="🔍 Search books, notes or materials...">';
+  html += '<br><button onclick="location.reload()">🏠 Dashboard</button>';
   html += '</div>';
-  html += '<div class="library-courses">';
-  html += '<div class="course-card">📘 Mathematics</div>';
-  html += '<div class="course-card">🧪 Chemistry</div>';
-  html += '<div class="course-card">⚛ Physics</div>';
-  html += '<div class="course-card">🧬 Biology</div>';
-  html += '<div class="course-card">💻 Computer Science</div>';
-  html += '<div class="course-card">📖 English</div>';
-  html += '</div>';
-  html += '<div class="library-coming">';
-  html += '<h3>🚀 Digital Library is being upgraded...</h3>';
-  html += '<p>A modern online library is under construction.</p>';
-  html += '<p>✔ PDF Books</p>';
-  html += '<p>✔ Lecture Notes</p>';
-  html += '<p>✔ Past Questions</p>';
-  html += '<p>✔ Interactive Reading</p>';
-  html += '<p>✔ Premium Library</p>';
-  html += '</div></div>';
   document.getElementById("app").innerHTML = html;
+}
+
+function saveLibraryMaterial() {
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) {
+    alert("⚠ Sign in as a School Administrator or Staff to upload materials.");
+    return;
+  }
+  
+  let course = document.getElementById("libCourse").value.trim();
+  let title = document.getElementById("libTitle").value.trim();
+  let type = document.getElementById("libType").value;
+  let url = document.getElementById("libUrl").value.trim();
+  let content = document.getElementById("libContent").value.trim();
+  
+  if (!title || (!url && !content)) {
+    alert("⚠ Please enter a Material Title and either a Link or Study Notes.");
+    return;
+  }
+  
+  let all = getLibraryMaterials();
+  all.push({
+    id: Date.now(),
+    institution: mySchool,
+    school: mySchool,
+    course: course || "General",
+    title: title,
+    type: type,
+    url: url,
+    content: content,
+    date: new Date().toLocaleDateString()
+  });
+  
+  saveLibraryMaterials(all, function() {
+    alert("✅ Study material published to " + mySchool + " Library!");
+    libraryManager();
+  });
+}
+
+function deleteLibraryMaterial(index) {
+  if (!confirm("Delete this study material?")) return;
+  let all = getLibraryMaterials();
+  all.splice(index, 1);
+  saveLibraryMaterials(all, function() {
+    libraryManager();
+  });
 }
 
 function studentLibrary() {
-  var library = getSchoolLibraryBooks();
-  var courses = getSchoolLibraryCourses();
-  var filter = localStorage.getItem("libraryCourse") || "All";
-  var locked = isLibraryLockedForCurrentStudent();
-  
-  var html = '<div class="card">';
-  html += '<h2>📚 Study Library</h2><br>';
-  
-  if (locked) {
-    html += '<p style="background:#fff3cd;color:#856404;padding:10px;border-radius:8px;">Free Plan: You can browse titles below. Activate <b>Premium VIP Access</b> to open any book or note.</p><br>';
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) {
+    alert("Please login first.");
+    return;
   }
   
-  html += '<select id="libraryCourse" onchange="changeLibraryCourse()">';
-  html += '<option value="All"' + (filter === "All" ? " selected" : "") + '>📚 All Courses</option>';
-  
-  for (var i = 0; i < courses.length; i++) {
-    var courseName = courses[i].name || courses[i].courseName || courses[i];
-    html += '<option value="' + courseName + '"' +
-      (filter === courseName ? " selected" : "") +
-      '>' + courseName + '</option>';
-  }
-  
-  html += '</select><br><br>';
-  html += '<input type="text" id="librarySearch" placeholder="🔍 Search by title..." style="width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;"><br><br>';
-  html += '<button onclick="searchLibrary()">🔍 Search</button><br><br><br>';
-  
-  if (library.length === 0) {
-    html += '<p>No learning materials are available for your school yet.</p>';
-  } else {
-    var found = false;
-    for (var j = 0; j < library.length; j++) {
-      if (filter !== "All" && library[j].course !== filter) {
-        continue;
+  function renderStudentLib() {
+    let mySchool = (student.institution || student.school || "").trim();
+    let all = getLibraryMaterials();
+    let mine = all.filter(function(m) {
+      return m && mySchool && libSameSchool(m.institution || m.school, mySchool);
+    });
+    
+    let banner = typeof buildSchoolBrandBanner === "function" ?
+      buildSchoolBrandBanner(mySchool, "Official School Study Library") :
+      "";
+    
+    let html = '<div class="card">' + banner;
+    html += '<h2>📚 ' + (mySchool || "School") + ' Study Library (' + mine.length + ')</h2><hr>';
+    
+    if (mine.length === 0) {
+      html += '<p style="color:#666;">No study materials have been uploaded by <b>' + (mySchool || "your school") + '</b> yet.</p>';
+    } else {
+      for (let i = mine.length - 1; i >= 0; i--) {
+        let m = mine[i];
+        html += '<div style="border:1px solid #ddd;padding:14px;border-radius:10px;margin-bottom:12px;">';
+        html += '<h3 style="margin:0 0 6px 0;">📘 ' + m.title + '</h3>';
+        html += '<p style="margin:0 0 8px 0;"><b>Course:</b> ' + (m.course || "General") + ' • <b>Type:</b> ' + (m.type || "Note") + ' • <b>Date:</b> ' + (m.date || "") + '</p>';
+        html += '<button onclick="openStudentMaterial(' + m.id + ')" style="background:#6f42c1;color:white;">📖 Open Material</button>';
+        html += '</div>';
       }
-      found = true;
-      html += buildLibraryBookCard(library[j], locked);
     }
-    if (!found) {
-      html += '<p>No materials found for this course.</p>';
-    }
+    
+    html += '<br><button onclick="location.reload()">🏠 Dashboard</button>';
+    html += '</div>';
+    document.getElementById("app").innerHTML = html;
   }
   
-  html += '<br><button onclick="window.location.href=\'index.html\'">🏠 Dashboard</button>';
-  html += '</div>';
-  document.getElementById("app").innerHTML = html;
-}
-
-function changeLibraryCourse() {
-  var course = document.getElementById("libraryCourse").value;
-  localStorage.setItem("libraryCourse", course);
-  studentLibrary();
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(LIBRARY_KEY).get().then(function(doc) {
+      if (doc.exists && doc.data().data) localStorage.setItem(LIBRARY_KEY, doc.data().data);
+      renderStudentLib();
+    }).catch(function() { renderStudentLib(); });
+  } else {
+    renderStudentLib();
+  }
 }
 
 function openStudentMaterial(id) {
-  if (typeof checkStudentCanAccessFeature === "function" && !checkStudentCanAccessFeature("Study Library Material")) {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  let mySchool = student ? (student.institution || student.school || "").trim() : "";
+  let all = getLibraryMaterials();
+  let mat = all.find(function(m) { return String(m.id) === String(id); });
+  
+  if (!mat || (mySchool && !libSameSchool(mat.institution || mat.school, mySchool))) {
+    alert("❌ Material not found for your school.");
     return;
   }
   
-  var library = getSchoolLibraryBooks();
-  var material = null;
-  
-  for (var i = 0; i < library.length; i++) {
-    if (library[i].id === id) {
-      material = library[i];
-      break;
-    }
+  let html = '<div class="card">';
+  html += '<h2>📘 ' + mat.title + '</h2>';
+  html += '<p><b>Course:</b> ' + (mat.course || "General") + ' • <b>Type:</b> ' + (mat.type || "Note") + '</p><hr>';
+  if (mat.url) {
+    html += '<p><a href="' + mat.url + '" target="_blank" style="display:inline-block;background:#003366;color:white;padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">🔗 Open External Resource / PDF</a></p>';
   }
-  
-  if (!material) {
-    alert("Material not found.");
-    return;
+  if (mat.content) {
+    html += '<div style="background:#f8f9fa;padding:16px;border-radius:10px;white-space:pre-line;line-height:1.6;">' + mat.content + '</div>';
   }
-  
-  var html = '<div class="card">';
-  html += '<h2>' + material.title + '</h2>';
-  html += '<p><b>Course:</b> ' + material.course + '</p>';
-  html += '<p><b>Type:</b> ' + material.type + '</p><hr>';
-  
-  if (material.type === "Lesson") {
-    html += '<div style="text-align:left;line-height:1.8;">' + material.content + '</div>';
-  } else {
-    html += '<p>📎 This file will be available for viewing and downloading in the next update.</p>';
-  }
-  
-  html += '<br><br><button onclick="studentLibrary()">⬅ Back to Library</button></div>';
-  document.getElementById("app").innerHTML = html;
-}
-
-function searchLibrary() {
-  var keyword = document.getElementById("librarySearch").value.trim().toLowerCase();
-  if (keyword === "") {
-    studentLibrary();
-    return;
-  }
-  
-  var library = getSchoolLibraryBooks();
-  var locked = isLibraryLockedForCurrentStudent();
-  var html = '<div class="card"><h2>🔍 Search Results</h2>';
-  
-  var found = false;
-  for (var i = 0; i < library.length; i++) {
-    if ((library[i].title || "").toLowerCase().indexOf(keyword) !== -1) {
-      found = true;
-      html += buildLibraryBookCard(library[i], locked);
-    }
-  }
-  
-  if (!found) {
-    html += '<p>No matching materials found for your school.</p>';
-  }
-  
-  html += '<br><button onclick="studentLibrary()">⬅ Back to Library</button></div>';
+  html += '<br><button onclick="studentLibrary()">⬅ Back to Library</button>';
+  html += '</div>';
   document.getElementById("app").innerHTML = html;
 }

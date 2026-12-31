@@ -751,3 +751,168 @@ window.addEventListener("load", function() {
   });
   obs.observe(appRoot, { childList: true, subtree: true });
 });
+
+/* =========================================
+   DUAL PIN GENERATOR (STUDENT VIP VS SCHOOL PRO)
+========================================= */
+
+function generateTypedAccessPin() {
+  let typeEl = document.getElementById("devPinTypeSelect");
+  let schEl = document.getElementById("devPinTargetSchool");
+  let pinType = typeEl ? typeEl.value : "Student VIP Pass";
+  let targetSchool = (pinType === "School Premium Pro" && schEl) ? schEl.value.trim() : "";
+  
+  let prefix = pinType === "School Premium Pro" ? "SCH-" : "VIP-";
+  let code = prefix + Math.floor(100000 + Math.random() * 900000);
+  
+  let data = getPremiumData();
+  data.accessPins.push({
+    pin: code,
+    pinType: pinType,
+    targetSchool: targetSchool,
+    used: false,
+    usedBy: "",
+    createdAt: new Date().toLocaleDateString()
+  });
+  
+  let premJson = JSON.stringify(data);
+  localStorage.setItem(PREMIUM_KEY, premJson);
+  
+  function done() {
+    let forLabel = targetSchool ? " for " + targetSchool : " (Any " + (pinType === "School Premium Pro" ? "School" : "Student") + ")";
+    alert("✅ Generated " + pinType + " PIN" + forLabel + ":\n\n" + code);
+    if (typeof premiumManager === "function") premiumManager();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+      data: premJson,
+      updatedAt: new Date().toISOString()
+    }).then(done).catch(function() { done(); });
+  } else {
+    done();
+  }
+}
+
+function toggleDevPinSchoolDropdown() {
+  let typeEl = document.getElementById("devPinTypeSelect");
+  let wrap = document.getElementById("devPinSchoolWrap");
+  if (!typeEl || !wrap) return;
+  wrap.style.display = typeEl.value === "School Premium Pro" ? "block" : "none";
+}
+
+// Upgrade School PIN redemption to require a School Premium Pro PIN (and check targetSchool if bound)
+window.activateSchoolPremiumPin = function() {
+  let schoolName = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let adminInfo = JSON.parse(localStorage.getItem("loggedInSchoolAdmin") || "{}");
+  if (!schoolName) return;
+  
+  let enteredPin = (document.getElementById("schoolPinInput").value || "").trim().toUpperCase();
+  if (!enteredPin) {
+    alert("⚠ Please enter your School Premium PIN.");
+    return;
+  }
+  
+  function applyPin() {
+    let data = getPremiumData();
+    let pinObj = data.accessPins.find(function(p) {
+      return (p.pin || "").toUpperCase() === enteredPin;
+    });
+    
+    if (!pinObj) {
+      alert("❌ Invalid PIN. Please check the code and try again.");
+      return;
+    }
+    if (pinObj.used) {
+      alert("❌ This PIN has already been used.");
+      return;
+    }
+    if (pinObj.pinType === "Student VIP Pass" || enteredPin.indexOf("VIP-") === 0) {
+      alert("❌ This is a Student VIP PIN. Please enter a School Premium Pro PIN (SCH-XXXXXX or PREM-XXXXXX).");
+      return;
+    }
+    if (pinObj.targetSchool && pinObj.targetSchool.trim().toLowerCase() !== schoolName.toLowerCase()) {
+      alert("❌ This School PIN was issued specifically for " + pinObj.targetSchool + ".");
+      return;
+    }
+    
+    pinObj.used = true;
+    pinObj.usedBy = schoolName + " (" + (adminInfo.adminEmail || adminInfo.schoolId || "School Admin") + ")";
+    pinObj.usedAt = new Date().toLocaleDateString();
+    
+    data.schoolPlans.push({
+      school: schoolName,
+      institution: schoolName,
+      schoolId: adminInfo.schoolId || "",
+      plan: "School Premium Pro",
+      pinUsed: enteredPin,
+      status: "Active",
+      activatedAt: new Date().toLocaleDateString()
+    });
+    
+    let premJson = JSON.stringify(data);
+    localStorage.setItem(PREMIUM_KEY, premJson);
+    
+    function finishPin() {
+      alert("🎉 " + schoolName + " is now upgraded to School Premium Pro!");
+      schoolSubscriptionPortal();
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+        data: premJson,
+        updatedAt: new Date().toISOString()
+      }).then(finishPin).catch(function() { finishPin(); });
+    } else {
+      finishPin();
+    }
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).get().then(function(doc) {
+      if (doc.exists && doc.data().data) localStorage.setItem(PREMIUM_KEY, doc.data().data);
+      applyPin();
+    }).catch(function() { applyPin(); });
+  } else {
+    applyPin();
+  }
+};
+
+// Inject Dual PIN Selector (Student vs School + School Dropdown) into Developer Admin ⭐ Premium Plans
+(function injectDualPinBox() {
+  function mountBox() {
+    var appEl = document.getElementById("app");
+    if (!appEl || !document.getElementById("ownerBankName")) return;
+    if (document.getElementById("dualPinGeneratorBox")) return;
+    
+    var schools = (JSON.parse(localStorage.getItem("schools")) || []).filter(function(s) {
+      return s && s.status === "Approved";
+    });
+    var schOpts = '<option value="">-- Any School (Open School PIN) --</option>';
+    schools.forEach(function(s) {
+      schOpts += '<option value="' + s.name + '">' + s.name + '</option>';
+    });
+    
+    var box = document.createElement("div");
+    box.id = "dualPinGeneratorBox";
+    box.style.cssText = "background:#f0f7ff;border:2px solid #003366;padding:15px;border-radius:10px;margin:15px 0;";
+    box.innerHTML =
+      '<h3 style="margin-top:0;color:#003366;">🔑 Generate Access PIN (Student VIP or School Pro)</h3>' +
+      '<label><b>Select PIN Category</b></label><br>' +
+      '<select id="devPinTypeSelect" onchange="toggleDevPinSchoolDropdown()">' +
+      '<option value="Student VIP Pass">🎓 Student VIP Pass (VIP-XXXXXX)</option>' +
+      '<option value="School Premium Pro">🏫 School Premium Pro (SCH-XXXXXX)</option>' +
+      '</select><br><br>' +
+      '<div id="devPinSchoolWrap" style="display:none;margin-bottom:12px;">' +
+      '<label><b>Assign to Specific School (Optional)</b></label><br>' +
+      '<select id="devPinTargetSchool">' + schOpts + '</select>' +
+      '</div>' +
+      '<button type="button" onclick="generateTypedAccessPin()" style="background:#003366;color:white;">⚡ Generate Selected PIN</button>';
+    
+    var card = appEl.querySelector(".card");
+    if (card) card.appendChild(box);
+  }
+  
+  var obs = new MutationObserver(mountBox);
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+})();
