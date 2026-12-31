@@ -374,3 +374,90 @@ function deleteResult(index) {
   if (typeof loadDashboardStats === "function") loadDashboardStats();
   viewAllResults();
 }
+/* =========================================
+   CBT RESULT RATIFICATION (APPROVE / DECLINE + FIRESTORE SYNC)
+========================================= */
+
+function syncCbtResultsToCloud(list, callback) {
+  var jsonStr = JSON.stringify(list);
+  localStorage.setItem("cbtResults", jsonStr);
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("cbtResults").set({
+        data: jsonStr,
+        updatedAt: new Date().toISOString()
+      }).then(function() { if (callback) callback(); })
+      .catch(function() { if (callback) callback(); });
+  } else {
+    if (callback) callback();
+  }
+}
+
+window.approveCbtResultItem = function(index) {
+  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!all[index]) return;
+  all[index].approved = true;
+  all[index].status = "Approved";
+  all[index].declineReason = "";
+  all[index].ratifiedAt = new Date().toLocaleDateString();
+  
+  syncCbtResultsToCloud(all, function() {
+    alert("✅ Result ratified & published to the student's Official Result Sheet!");
+    if (typeof viewAllResults === "function") viewAllResults();
+    else location.reload();
+  });
+};
+
+window.declineCbtResultItem = function(index) {
+  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!all[index]) return;
+  var reason = prompt("Enter reason for declining/rejecting this result (e.g. Exam Malpractice / Invalid Script):");
+  if (!reason) return;
+  
+  all[index].approved = false;
+  all[index].status = "Declined";
+  all[index].declineReason = reason.trim();
+  
+  syncCbtResultsToCloud(all, function() {
+    alert("❌ Result declined and student notified.");
+    if (typeof viewAllResults === "function") viewAllResults();
+    else location.reload();
+  });
+};
+
+// Automatically inject Approve & Decline buttons beside every "Delete Result" button
+(function injectResultRatificationButtons() {
+  var obs = new MutationObserver(function() {
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    var delBtns = appEl.querySelectorAll("button");
+    delBtns.forEach(function(btn) {
+      if ((btn.textContent || "").indexOf("Delete Result") === -1) return;
+      if (btn.getAttribute("data-ratify-added") === "1") return;
+      btn.setAttribute("data-ratify-added", "1");
+      
+      var onclickStr = btn.getAttribute("onclick") || "";
+      var match = onclickStr.match(/\((\d+)\)/);
+      if (!match) return;
+      var idx = Number(match[1]);
+      
+      var approveBtn = document.createElement("button");
+      approveBtn.type = "button";
+      approveBtn.textContent = "✅ Approve / Ratify";
+      approveBtn.style.cssText = "background:#28a745;color:white;margin-right:6px;";
+      approveBtn.onclick = function() { window.approveCbtResultItem(idx); };
+      
+      var declineBtn = document.createElement("button");
+      declineBtn.type = "button";
+      declineBtn.textContent = "❌ Decline";
+      declineBtn.style.cssText = "background:#fd7e14;color:white;margin-right:6px;";
+      declineBtn.onclick = function() { window.declineCbtResultItem(idx); };
+      
+      btn.parentNode.insertBefore(approveBtn, btn);
+      btn.parentNode.insertBefore(declineBtn, btn);
+    });
+  });
+  
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+})();
