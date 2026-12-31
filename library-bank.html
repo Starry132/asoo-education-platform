@@ -1,43 +1,30 @@
 <!DOCTYPE html>
 <html>
-
 <head>
-  <title>Library Bank</title>
-  
+  <title>ASOO Education Platform | School Study Library</title>
   <meta charset="UTF-8">
-  
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="library.css">
 </head>
-
 <body>
-  
-  <div class="container">
-    
-    <header>
-      <h1>📚 Library Bank</h1>
-      <p>Manage all learning materials from one place.</p>
-    </header>
-    
-    <div id="app"></div>
-    
+
+<header>
+  <h1>📚 SCHOOL STUDY LIBRARY</h1>
+  <p>Course Materials • Lecture Notes • Past Questions</p>
+</header>
+
+<div class="container" id="app">
+  <div class="card">
+    <p>Loading school library...</p>
   </div>
-  
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-sync.js"></script> 
-<script src="school-guard.js"></script>
-
-  <script src="library-bank.js?v=2"></script>
-  
-  <script>
-    window.onload = function() {
-      libraryBank();
-    };
-  </script>
-  
+<script src="firebase-sync.js?v=32"></script>
+<script src="school-guard.js?v=32"></script>
+<script src="institution-profile.js?v=32"></script>
+<script src="library-bank.js?v=32"></script>
 </body>
-
 </html>

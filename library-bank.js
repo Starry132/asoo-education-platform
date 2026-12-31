@@ -1,303 +1,250 @@
-function initCourses() {
-  var courses = JSON.parse(localStorage.getItem("courseBank"));
-  if (!courses || courses.length === 0) {
-    courses = [
-      { name: "Mathematics", level: "100 Level" },
-      { name: "English", level: "100 Level" },
-      { name: "Physics", level: "100 Level" },
-      { name: "Chemistry", level: "100 Level" },
-      { name: "Biology", level: "100 Level" },
-      { name: "Computer Science", level: "100 Level" }
-    ];
-    localStorage.setItem("courseBank", JSON.stringify(courses));
+/* =========================================
+   LIBRARY-BANK.JS — PART 1 (SCHOOL-ISOLATED, COURSE-GROUPED & LOGO)
+========================================= */
+
+const LIB_BANK_KEY = "libraryBank";
+
+function lbSameSchool(a, b) {
+  return (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
+}
+
+function getAllLibraryBankItems() {
+  return JSON.parse(localStorage.getItem(LIB_BANK_KEY)) || [];
+}
+
+function saveLibraryBankItems(list, callback) {
+  let jsonStr = JSON.stringify(list);
+  localStorage.setItem(LIB_BANK_KEY, jsonStr);
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc(LIB_BANK_KEY).set({
+        data: jsonStr,
+        updatedAt: new Date().toISOString()
+      }).then(function() { if (callback) callback(); })
+      .catch(function() { if (callback) callback(); });
+  } else {
+    if (callback) callback();
   }
 }
 
-function libraryBank() {
-  initCourses();
-  var html = '<div class="card">';
-  html += '<h2>📚 Library Bank</h2>';
-  html += '<p>Manage all digital learning materials (Lessons, PDF, DOCX, PPT, Video, Audio, Worksheets).</p>';
+function getScopedLibraryItems() {
+  let isSuper = typeof isSuperAdmin === "function" && isSuperAdmin();
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let all = getAllLibraryBankItems();
+  if (isSuper) return all;
+  if (!mySchool) return [];
+  return all.filter(function(m) {
+    return m && lbSameSchool(m.institution || m.school, mySchool);
+  });
+}
+
+function buildLibraryCourseSelectHtml(schoolName) {
+  let courses = (JSON.parse(localStorage.getItem("courseBank")) || []).filter(function(c) {
+    return c && typeof c === "object" && schoolName && lbSameSchool(c.institution || c.school, schoolName);
+  });
+  let opts = '<option value="">-- Select Course Code / Subject --</option>';
+  courses.forEach(function(c) {
+    let title = (c.name || c.courseName || "").trim();
+    if (title) opts += '<option value="' + title + '">' + title + '</option>';
+  });
+  opts += '<option value="General Studies">General Studies</option>';
+  return opts;
+}
+
+function renderLibraryBankHome() {
+  let appEl = document.getElementById("app");
+  if (!appEl) return;
   
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
+  let isSuper = typeof isSuperAdmin === "function" && isSuperAdmin();
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let scoped = getScopedLibraryItems();
   
-  html += '<br><div class="stats-grid">';
-  html += '<div class="stat-card">';
-  html += '<h2>' + library.length + '</h2>';
-  html += '<p>Total Materials</p>';
-  html += '</div></div><br>';
+  let banner = (mySchool && typeof buildSchoolBrandBanner === "function") ?
+    buildSchoolBrandBanner(mySchool, "Official School Digital Library & Course Materials") :
+    "";
   
-  html += '<div class="navigation-row"><div class="library-bank-buttons">';
-  html += '<button onclick="addLibraryMaterial()">➕ Add Material</button>';
-  html += '<button onclick="viewLibraryMaterials()">📖 View Materials</button>';
+  let html = '<div class="card">' + banner;
+  html += '<h2>📚 ' + (mySchool || "Platform") + ' Library Bank</h2>';
+  html += '<p style="color:#666;">Manage and publish learning materials (Lessons, PDF, Video, Past Questions) strictly for <b>' + (mySchool || "each institution") + '</b>.</p>';
+  
+  html += '<div style="background:#f8f9fa;border:1px solid #ddd;border-radius:12px;padding:18px;text-align:center;margin:16px 0;">';
+  html += '<h1 style="margin:0;color:#0d6efd;font-size:38px;">' + scoped.length + '</h1>';
+  html += '<p style="margin:4px 0 0 0;color:#555;">Total Materials (' + (mySchool || "All Schools") + ')</p>';
+  html += '</div>';
+  
+  if (!isSuper && mySchool) {
+    html += '<button onclick="showAddLibraryMaterialForm()" style="background:#0d6efd;color:white;">➕ Add Material</button> ';
+  }
+  html += '<button onclick="showViewLibraryMaterials()" style="background:#003366;color:white;">📖 View Materials by Course</button> ';
   html += '<button onclick="window.location.href=\'admin-dashboard.html\'">🏠 Dashboard</button>';
-  html += '</div></div></div>';
-  
-  document.getElementById("app").innerHTML = html;
-}
-
-function addLibraryMaterial() {
-  initCourses();
-  var html = '<div class="card">';
-  html += '<h2>➕ Add Library Material</h2>';
-  html += '<input id="matTitle" placeholder="Material Title"><br><br>';
-  
-  var courses = JSON.parse(localStorage.getItem("courseBank")) || [];
-  html += '<select id="matCourse">';
-  html += '<option value="">-- Select Course --</option>';
-  
-  for (var i = 0; i < courses.length; i++) {
-    var cName = typeof courses[i] === "string" ? courses[i] : (courses[i].name || courses[i].courseName || "General");
-    var cLevel = typeof courses[i] === "object" && courses[i].level ? " (" + courses[i].level + ")" : "";
-    html += '<option value="' + cName + '">' + cName + cLevel + '</option>';
-  }
-  html += '</select><br><br>';
-  
-  html += '<label><b>📅 Semester</b></label><br><br>';
-  html += '<select id="matSemester">';
-  html += '<option value="">-- Select Semester --</option>';
-  var semesters = JSON.parse(localStorage.getItem("academicSemesters")) || [];
-  for (var j = 0; j < semesters.length; j++) {
-    var sName = typeof semesters[j] === "string" ? semesters[j] : semesters[j].name;
-    html += '<option value="' + sName + '">' + sName + '</option>';
-  }
-  html += '</select><br><br>';
-  
-  html += '<label><b>📂 Material Format</b></label><br><br>';
-  html += '<select id="matType" onchange="toggleLibraryMaterialInput()">';
-  html += '<option value="Lesson">📝 Lesson (Text)</option>';
-  html += '<option value="PDF">📕 PDF Document</option>';
-  html += '<option value="DOCX">📘 Word Document (DOCX)</option>';
-  html += '<option value="PPT">📙 PowerPoint (PPT / PPTX)</option>';
-  html += '<option value="WS">📋 Worksheet (WS)</option>';
-  html += '<option value="Video">🎬 Video Lecture</option>';
-  html += '<option value="Audio">🎧 Audio Lecture</option>';
-  html += '</select><br><br>';
-  
-  html += '<div id="fileSection" style="display:none;">';
-  html += '<label><b>Upload File</b></label><br><br>';
-  html += '<input type="file" id="matFile"><br><br>';
-  html += '<label><b>OR Paste Media / Cloud Link (Recommended for Large Videos/Audios)</b></label><br><br>';
-  html += '<input type="url" id="matUrl" placeholder="https://... (Optional if file uploaded)"><br><br>';
   html += '</div>';
   
-  html += '<textarea id="matContent" placeholder="Write lesson content here..." rows="6"></textarea><br><br>';
-  html += '<button onclick="saveLibraryMaterial()">💾 Save Material</button> ';
-  html += '<button onclick="libraryBank()">⬅ Back</button>';
+  appEl.innerHTML = html;
+}
+/* =========================================
+   LIBRARY-BANK.JS — PART 2 (ADD, VIEW BY COURSE & CLOUD SYNC)
+========================================= */
+
+function showAddLibraryMaterialForm() {
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) {
+    alert("⚠ Please sign in as a School Administrator or Staff.");
+    return;
+  }
+  
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(mySchool, "Upload New Course Material") :
+    "";
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>➕ Add Study Material</h2><br>';
+  
+  html += '<label><b>Course Code / Subject</b></label><br>';
+  html += '<select id="lbCourse">' + buildLibraryCourseSelectHtml(mySchool) + '</select><br><br>';
+  
+  html += '<label><b>Material Title / Topic</b></label><br>';
+  html += '<input type="text" id="lbTitle" placeholder="e.g. Lecture 1 - Introduction & Core Concepts"><br><br>';
+  
+  html += '<label><b>Material Format</b></label><br>';
+  html += '<select id="lbType">';
+  html += '<option value="Lesson / Lecture Note">Lesson / Lecture Note</option>';
+  html += '<option value="PDF / Textbook Link">PDF / Textbook Link</option>';
+  html += '<option value="DOCX / PPT Slides">DOCX / PPT Slides</option>';
+  html += '<option value="Video / Audio Lesson">Video / Audio Lesson</option>';
+  html += '<option value="Past Questions / Worksheet">Past Questions / Worksheet</option>';
+  html += '</select><br><br>';
+  
+  html += '<label><b>Resource URL (Google Drive, PDF, YouTube, Audio link — Optional)</b></label><br>';
+  html += '<input type="text" id="lbUrl" placeholder="https://..."><br><br>';
+  
+  html += '<label><b>Or Type / Paste Full Study Notes</b></label><br>';
+  html += '<textarea id="lbContent" rows="6" placeholder="Write or paste lecture notes here..."></textarea><br><br>';
+  
+  html += '<button onclick="saveNewLibraryBankMaterial()" style="background:#28a745;color:white;">💾 Publish Material</button> ';
+  html += '<button onclick="renderLibraryBankHome()">⬅ Back</button>';
   html += '</div>';
   
   document.getElementById("app").innerHTML = html;
 }
 
-function toggleLibraryMaterialInput() {
-  var type = document.getElementById("matType").value;
-  var fileSection = document.getElementById("fileSection");
-  var contentBox = document.getElementById("matContent");
-  var fileInput = document.getElementById("matFile");
+function saveNewLibraryBankMaterial() {
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (!mySchool) return;
+  
+  let course = document.getElementById("lbCourse").value.trim();
+  let title = document.getElementById("lbTitle").value.trim();
+  let type = document.getElementById("lbType").value;
+  let url = document.getElementById("lbUrl").value.trim();
+  let content = document.getElementById("lbContent").value.trim();
+  
+  if (!course || !title || (!url && !content)) {
+    alert("⚠ Please select a Course Code, enter a Title, and provide either a Resource URL or Study Notes.");
+    return;
+  }
+  
+  let all = getAllLibraryBankItems();
+  all.push({
+    id: Date.now(),
+    institution: mySchool,
+    school: mySchool,
+    course: course,
+    title: title,
+    type: type,
+    url: url,
+    content: content,
+    date: new Date().toLocaleDateString()
+  });
+  
+  saveLibraryBankItems(all, function() {
+    alert("✅ Material published under " + course + " for " + mySchool + "!");
+    showViewLibraryMaterials();
+  });
+}
 
-  if (type === "Lesson") {
-    fileSection.style.display = "none";
-    contentBox.style.display = "block";
+function showViewLibraryMaterials() {
+  let isSuper = typeof isSuperAdmin === "function" && isSuperAdmin();
+  let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  let all = getAllLibraryBankItems();
+  let scoped = getScopedLibraryItems();
+  
+  let banner = (mySchool && typeof buildSchoolBrandBanner === "function") ?
+    buildSchoolBrandBanner(mySchool, "Course-Grouped Study Materials") :
+    "";
+  
+  let grouped = {};
+  scoped.forEach(function(m) {
+    let key = (m.course || "General Studies").trim();
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(m);
+  });
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>📖 Materials by Course (' + scoped.length + ')</h2><hr>';
+  
+  let courseKeys = Object.keys(grouped);
+  if (courseKeys.length === 0) {
+    html += '<p style="color:#666;">No learning materials uploaded for <b>' + (mySchool || "this school") + '</b> yet.</p>';
   } else {
-    fileSection.style.display = "block";
-    contentBox.style.display = "none";
-
-    if (type === "PDF") fileInput.accept = ".pdf,application/pdf";
-    else if (type === "DOCX") fileInput.accept = ".doc,.docx";
-    else if (type === "PPT") fileInput.accept = ".ppt,.pptx";
-    else if (type === "WS") fileInput.accept = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg";
-    else if (type === "Video") fileInput.accept = "video/*";
-    else if (type === "Audio") fileInput.accept = "audio/*";
-  }
-}
-
-function saveLibraryMaterial() {
-  var title = document.getElementById("matTitle").value.trim();
-  var course = document.getElementById("matCourse").value;
-  var semester = document.getElementById("matSemester").value || "First Semester";
-  var type = document.getElementById("matType").value;
-  var content = document.getElementById("matContent").value.trim();
-
-  if (title === "" || course === "") {
-    alert("⚠ Please enter Material Title and select a Course.");
-    return;
-  }
-
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-
-  if (type === "Lesson") {
-    if (content === "") {
-      alert("⚠ Please write the lesson content.");
-      return;
-    }
-    library.push({
-      id: Date.now(),
-      title: title,
-      course: course,
-      semester: semester,
-      type: type,
-      content: content
-    });
-    localStorage.setItem("libraryBank", JSON.stringify(library));
-    alert("✅ Lesson saved successfully!");
-    libraryBank();
-    return;
-  }
-
-  var fileInput = document.getElementById("matFile");
-  var mediaUrl = document.getElementById("matUrl").value.trim();
-
-  if ((!fileInput.files || !fileInput.files[0]) && mediaUrl === "") {
-    alert("⚠ Please either upload a file OR paste a media link.");
-    return;
-  }
-
-  if (mediaUrl !== "") {
-    library.push({
-      id: Date.now(),
-      title: title,
-      course: course,
-      semester: semester,
-      type: type,
-      content: mediaUrl,
-      fileName: title + " (" + type + " Link)",
-      isLink: true
-    });
-    localStorage.setItem("libraryBank", JSON.stringify(library));
-    alert("✅ " + type + " link saved successfully!");
-    libraryBank();
-    return;
-  }
-
-  var file = fileInput.files[0];
-  if (file.size > 3 * 1024 * 1024) {
-    alert("⚠ File is larger than 3MB. For large Videos or Audios, paste a Cloud or YouTube link in the URL box.");
-    return;
-  }
-
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    try {
-      library.push({
-        id: Date.now(),
-        title: title,
-        course: course,
-        semester: semester,
-        type: type,
-        content: e.target.result,
-        fileName: file.name,
-        isLink: false
+    courseKeys.forEach(function(cName) {
+      let list = grouped[cName];
+      html += '<div style="border:1px solid #ddd;border-left:5px solid #003366;padding:14px;border-radius:10px;margin-bottom:14px;background:#f8fafc;">';
+      html += '<h3 style="margin:0 0 8px 0;color:#003366;">📘 ' + cName + ' (' + list.length + ')</h3>';
+      list.forEach(function(m) {
+        let realIdx = all.indexOf(m);
+        html += '<div style="background:white;border:1px solid #e2e8f0;padding:10px;border-radius:8px;margin-bottom:8px;">';
+        html += '<b>' + m.title + '</b><br>';
+        html += '<small style="color:#555;">' + (m.type || "Note") + ' • ' + (m.date || "") + '</small>';
+        if (isSuper) {
+          html += '<br><small style="color:#0d6efd;"><b>Institution:</b> ' + (m.institution || m.school || "Unassigned") + '</small>';
+        }
+        if (m.url) {
+          html += '<br><a href="' + m.url + '" target="_blank" style="display:inline-block;margin-top:6px;color:#0d6efd;font-weight:bold;">🔗 Open Link</a>';
+        }
+        html += '<br><button onclick="deleteLibraryBankMaterial(' + realIdx + ')" style="background:#dc3545;color:white;padding:6px 12px;margin-top:8px;">🗑 Delete</button>';
+        html += '</div>';
       });
-      localStorage.setItem("libraryBank", JSON.stringify(library));
-      alert("✅ " + type + " uploaded successfully!");
-      libraryBank();
-    } catch (err) {
-      alert("❌ Browser storage is full. Please paste a Cloud or YouTube link instead.");
-    }
-  };
-  reader.readAsDataURL(file);
-}
-
-function viewLibraryMaterials() {
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  var html = '<div class="card">';
-  html += '<h2>📖 Library Materials</h2>';
-
-  if (library.length === 0) {
-    html += '<p>No materials have been added yet.</p>';
-  } else {
-    for (var i = 0; i < library.length; i++) {
-      var item = library[i];
-      var displayCourse = item.course && item.course !== "undefined" ? item.course : "General Studies";
-      var displaySem = item.semester || "First Semester";
-
-      html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
-      html += '<h3>' + item.title + '</h3>';
-      html += '<p><b>Course:</b> ' + displayCourse + '</p>';
-      html += '<p><b>Semester:</b> ' + displaySem + '</p>';
-      html += '<p><b>Format:</b> ' + item.type + '</p>';
-
-      if (item.type === "Lesson") {
-        html += '<p style="white-space:pre-line;">' + item.content + '</p>';
-      } else if (item.type === "Video" && !item.isLink) {
-        html += '<video controls style="width:100%;max-height:240px;border-radius:8px;margin-top:8px;"><source src="' + item.content + '"></video>';
-      } else if (item.type === "Audio" && !item.isLink) {
-        html += '<audio controls style="width:100%;margin-top:8px;"><source src="' + item.content + '"></audio>';
-      } else if (item.isLink) {
-        html += '<p>🔗 <a href="' + item.content + '" target="_blank">Open ' + item.type + ' Link</a></p>';
-      } else {
-        html += '<p>📎 ' + (item.fileName || item.type + " File") + ' — <a href="' + item.content + '" download="' + (item.fileName || "material") + '">⬇ Download</a></p>';
-      }
-
-      html += '<br>';
-      html += '<button onclick="editLibraryMaterial(' + item.id + ')">✏ Edit</button> ';
-      html += '<button onclick="deleteLibraryMaterialPage(' + item.id + ')">🗑 Delete</button>';
       html += '</div>';
+    });
+  }
+  
+  if (!isSuper && mySchool) {
+    html += '<button onclick="showAddLibraryMaterialForm()" style="background:#0d6efd;color:white;">➕ Add Material</button> ';
+  }
+  html += '<button onclick="renderLibraryBankHome()">⬅ Back</button>';
+  html += '</div>';
+  
+  document.getElementById("app").innerHTML = html;
+}
+
+function deleteLibraryBankMaterial(index) {
+  if (!confirm("Delete this material permanently?")) return;
+  let all = getAllLibraryBankItems();
+  all.splice(index, 1);
+  saveLibraryBankItems(all, function() {
+    showViewLibraryMaterials();
+  });
+}
+
+(function initLibraryBankPage() {
+  function boot() {
+    renderLibraryBankHome();
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc(LIB_BANK_KEY).get(),
+        asooDb.collection("asoo_platform_data").doc("courseBank").get(),
+        asooDb.collection("asoo_platform_data").doc("institutionProfiles").get()
+      ]).then(function(docs) {
+        let keys = [LIB_BANK_KEY, "courseBank", "institutionProfiles"];
+        docs.forEach(function(d, idx) {
+          if (d.exists && d.data().data) localStorage.setItem(keys[idx], d.data().data);
+        });
+        renderLibraryBankHome();
+      }).catch(function() {});
     }
   }
-
-  html += '<button onclick="libraryBank()">⬅ Back</button>';
-  html += '</div>';
-  document.getElementById("app").innerHTML = html;
-}
-
-function editLibraryMaterial(id) {
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  var material = library.find(function(m) { return m.id === id; });
-  if (!material) {
-    alert("Material not found.");
-    return;
+  
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
-
-  var safeCourse = material.course && material.course !== "undefined" ? material.course : "";
-  var html = '<div class="card">';
-  html += '<h2>✏ Edit Material</h2>';
-  html += '<input id="editLibraryMatTitle" value="' + material.title + '"><br><br>';
-  html += '<input id="editLibraryMatCourse" placeholder="Course Name" value="' + safeCourse + '"><br><br>';
-  if (material.type === "Lesson" || material.isLink) {
-    html += '<textarea id="editLibraryMatContent" rows="6">' + material.content + '</textarea><br><br>';
-  }
-  html += '<button onclick="updateLibraryMaterial(' + id + ')">💾 Save Changes</button> ';
-  html += '<button onclick="viewLibraryMaterials()">⬅ Back</button>';
-  html += '</div>';
-
-  document.getElementById("app").innerHTML = html;
-}
-
-function updateLibraryMaterial(id) {
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  for (var i = 0; i < library.length; i++) {
-    if (library[i].id === id) {
-      library[i].title = document.getElementById("editLibraryMatTitle").value.trim();
-      library[i].course = document.getElementById("editLibraryMatCourse").value.trim() || "General Studies";
-      var contentBox = document.getElementById("editLibraryMatContent");
-      if (contentBox) library[i].content = contentBox.value.trim();
-      break;
-    }
-  }
-  localStorage.setItem("libraryBank", JSON.stringify(library));
-  alert("✅ Material updated successfully!");
-  viewLibraryMaterials();
-}
-
-function deleteLibraryMaterialPage(id) {
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  var material = library.find(function(m) { return m.id === id; });
-  if (!material) return alert("Material not found.");
-
-  var html = '<div class="card"><h2>🗑 Delete Material</h2>';
-  html += '<p><b>Title:</b> ' + material.title + '</p>';
-  html += '<p><b>Course:</b> ' + (material.course || "General Studies") + '</p><br>';
-  html += '<p style="color:red;"><b>⚠️ Confirm delete?</b></p><br>';
-  html += '<button onclick="confirmDeleteLibraryMaterial(' + id + ')" style="background:red;color:white;">🗑 Delete Material</button> ';
-  html += '<button onclick="viewLibraryMaterials()">⬅ Back</button></div>';
-  document.getElementById("app").innerHTML = html;
-}
-
-function confirmDeleteLibraryMaterial(id) {
-  var library = JSON.parse(localStorage.getItem("libraryBank")) || [];
-  var newLibrary = library.filter(function(m) { return m.id !== id; });
-  localStorage.setItem("libraryBank", JSON.stringify(newLibrary));
-  alert("✅ Material deleted successfully!");
-  viewLibraryMaterials();
-}
+})();
