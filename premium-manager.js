@@ -972,3 +972,60 @@ window.generateAccessPins = function() {
   });
   if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 })();
+
+// Wire the purple "✨ Generate PINs" button in Section 3 to generate EXM-XXXXXX Examination Scratch-Card PINs
+(function hookExamPinButton() {
+  var obs = new MutationObserver(function() {
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    var btns = appEl.querySelectorAll("button");
+    btns.forEach(function(b) {
+      if ((b.textContent || "").indexOf("Generate PINs") !== -1 && b.getAttribute("data-exm-wired") !== "1") {
+        b.setAttribute("data-exm-wired", "1");
+        b.removeAttribute("onclick");
+        b.addEventListener("click", function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var inputs = appEl.querySelectorAll("input");
+          var count = 1;
+          var note = "Official Examination Scratch Card";
+          inputs.forEach(function(inp) {
+            if (inp.type === "number" && Number(inp.value) > 0) count = Math.min(50, Number(inp.value));
+            if ((inp.placeholder || "").toLowerCase().indexOf("batch") !== -1 && inp.value.trim()) note = inp.value.trim();
+          });
+
+          var data = getPremiumData();
+          var created = [];
+          for (var i = 0; i < count; i++) {
+            var code = "EXM-" + Math.floor(100000 + Math.random() * 900000);
+            data.accessPins.push({
+              pin: code,
+              pinType: "Examination Scratch Card",
+              batchNote: note,
+              used: false,
+              usedBy: "",
+              createdAt: new Date().toLocaleDateString()
+            });
+            created.push(code);
+          }
+
+          var premJson = JSON.stringify(data);
+          localStorage.setItem(PREMIUM_KEY, premJson);
+          function done() {
+            alert("✅ Generated " + created.length + " Examination Scratch-Card PIN(s):\n\n" + created.join("\n"));
+            if (typeof premiumManager === "function") premiumManager();
+          }
+          if (typeof asooDb !== "undefined" && asooDb) {
+            asooDb.collection("asoo_platform_data").doc(PREMIUM_KEY).set({
+              data: premJson,
+              updatedAt: new Date().toISOString()
+            }).then(done).catch(function() { done(); });
+          } else {
+            done();
+          }
+        }, true);
+      }
+    });
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+})();
