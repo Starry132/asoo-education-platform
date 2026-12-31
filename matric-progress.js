@@ -415,3 +415,83 @@ function studentCurriculumRoadmap() {
   
   document.getElementById("app").innerHTML = html;
 }
+
+/* =========================================
+   SMART COURSE & RESULT MATCHER FOR PROGRESS & ROADMAP
+========================================= */
+
+function normalizeCourseKey(rawName) {
+  return (rawName || "")
+    .replace(/\((Scheduled Exam|Easy CBT|Practice)\)/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+window.getStudentProgramCurriculum = function(student) {
+  var schoolName = (student.institution || student.school || "").trim();
+  var dept = (student.department || "").trim();
+  var prog = (student.programme || "").trim();
+  var isLegacyProg = /level|jss|ss\s*\d|primary/i.test(prog);
+  
+  var allCourses = JSON.parse(localStorage.getItem("courseBank")) || [];
+  return allCourses.filter(function(c) {
+    if (!c || typeof c !== "object") return false;
+    if (!mpSameSchool(c.institution || c.school, schoolName)) return false;
+    
+    var cDept = (c.department || "").trim();
+    var deptOk = !dept || !cDept || mpSameSchool(cDept, dept) || mpSameSchool(cDept, "All Departments") || mpSameSchool(cDept, "General");
+    
+    var cProg = (c.programme || "All Programmes").trim();
+    var progOk = isLegacyProg || !prog || !cProg || mpSameSchool(cProg, prog) || mpSameSchool(cProg, "All Programmes") || mpSameSchool(cProg, "General");
+    
+    return deptOk && progOk;
+  });
+};
+
+window.getStudentCompletedResultsMap = function(student) {
+  var schoolName = (student.institution || student.school || "").trim();
+  var emailLow = (student.email || "").trim().toLowerCase();
+  var nameLow = (student.fullName || "").trim().toLowerCase();
+  var matricLow = (student.matricNumber || student.officialAdmissionNumber || "").trim().toLowerCase();
+  var allResults = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  
+  var map = {};
+  allResults.forEach(function(r) {
+    if (!r) return;
+    if (schoolName && (r.institution || r.school) && !mpSameSchool(r.institution || r.school, schoolName)) return;
+    var match =
+      (matricLow && (r.matricNumber || "").trim().toLowerCase() === matricLow) ||
+      (emailLow && (r.studentEmail || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (r.student || "").trim().toLowerCase() === nameLow);
+    if (!match) return;
+    
+    var key = normalizeCourseKey(r.course);
+    if (!key) return;
+    if (!map[key] || Number(r.percentage) > Number(map[key].percentage)) {
+      map[key] = r;
+    }
+  });
+  return map;
+};
+
+// Also match normalized course keys inside verifyAndRenderStudentProgress & studentCurriculumRoadmap
+(function patchProgressLookup() {
+  var origVerify = window.verifyAndRenderStudentProgress;
+  window.verifyAndRenderStudentProgress = function() {
+    var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+    if (student) {
+      var map = window.getStudentCompletedResultsMap(student);
+      var curriculum = window.getStudentProgramCurriculum(student);
+      // Ensure every curriculum course name also maps under its exact lowercase name
+      curriculum.forEach(function(c) {
+        var exact = (c.name || c.courseName || "").trim().toLowerCase();
+        var norm = normalizeCourseKey(exact);
+        if (exact && norm && map[norm] && !map[exact]) {
+          map[exact] = map[norm];
+        }
+      });
+    }
+    if (typeof origVerify === "function") origVerify();
+  };
+})();

@@ -368,6 +368,11 @@
         asooDb.collection("asoo_platform_data").doc("courseBank").get(),
         asooDb.collection("asoo_platform_data").doc("feeBank").get(),
         asooDb.collection("asoo_platform_data").doc("schoolBankAccounts").get()
+        asooDb.collection("asoo_platform_data").doc("feeBank").get(),
+     asooDb.collection("asoo_platform_data").doc("schoolBankAccounts").get(),
+     asooDb.collection("asoo_platform_data").doc("cbtResults").get()
+   ]).then(function(docs) {
+     let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools", "courseBank", "feeBank", "schoolBankAccounts", "cbtResults"];
       ]).then(function(docs) {
         let keys = ["applicantBank", "studentAccounts", "institutionProfiles", "schools", "courseBank", "feeBank", "schoolBankAccounts"];
         docs.forEach(function(d, idx) {
