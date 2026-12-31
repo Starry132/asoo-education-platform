@@ -248,3 +248,73 @@ function deleteLibraryBankMaterial(index) {
     boot();
   }
 })();
+
+/* =========================================
+   STUDENT SELF-STUDY PRACTICE SCORES IN STUDY LIBRARY
+========================================= */
+
+window.viewLibraryPracticeScores = function() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  
+  let mySchool = (student.institution || student.school || "").trim();
+  let emailLow = (student.email || "").trim().toLowerCase();
+  let nameLow = (student.fullName || "").trim().toLowerCase();
+  
+  let allPractice = JSON.parse(localStorage.getItem("practiceResults")) || [];
+  let mine = allPractice.filter(function(r) {
+    if (!r) return false;
+    if (mySchool && (r.institution || r.school) && !libSameSchool(r.institution || r.school, mySchool)) return false;
+    return (emailLow && (r.studentEmail || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (r.student || "").trim().toLowerCase() === nameLow);
+  });
+  
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(mySchool, "Self-Study Practice Test History") :
+    "";
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>📈 My Practice Test Scores (' + mine.length + ')</h2>';
+  html += '<p style="color:#666;">Self-study practice tests do not affect your official GPA/CGPA or School Admin records.</p><hr>';
+  
+  if (mine.length === 0) {
+    html += '<p style="color:#666;">No practice tests taken yet. Use <b>Start Test</b> or <b>Easy CBT</b> on your dashboard to test your readiness.</p>';
+  } else {
+    for (let i = mine.length - 1; i >= 0; i--) {
+      let r = mine[i];
+      html += '<div style="border:1px solid #e5e7eb;border-left:5px solid #6f42c1;padding:12px;border-radius:8px;margin-bottom:10px;background:#faf8ff;">';
+      html += '<b>📘 ' + (r.course || "Practice Test") + '</b><br>';
+      html += 'Score: <b>' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</b><br>';
+      html += '<small style="color:#555;">Date: ' + (r.date || "N/A") + '</small>';
+      html += '</div>';
+    }
+  }
+  
+  html += '<br><button onclick="studentLibrary()" style="background:#6f42c1;color:white;">📚 Back to Study Library</button> ';
+  html += '<button onclick="location.reload()">🏠 Dashboard</button>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
+};
+
+// Automatically add "📈 My Practice Test Scores" button inside Study Library
+(function injectPracticeScoresBtnInLibrary() {
+  var obs = new MutationObserver(function() {
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    if ((appEl.innerText || "").indexOf("Study Library") === -1) return;
+    if (document.getElementById("libPracticeHistoryBtn")) return;
+    
+    var card = appEl.querySelector(".card");
+    var hr = card ? card.querySelector("hr") : null;
+    if (card && hr) {
+      var btn = document.createElement("button");
+      btn.id = "libPracticeHistoryBtn";
+      btn.type = "button";
+      btn.textContent = "📈 My Practice Test Scores";
+      btn.style.cssText = "background:#6f42c1;color:white;margin-bottom:12px;width:100%;";
+      btn.onclick = window.viewLibraryPracticeScores;
+      card.insertBefore(btn, hr);
+    }
+  });
+  if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+})();

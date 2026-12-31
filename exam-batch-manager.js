@@ -1058,3 +1058,33 @@ window.enterScheduledBatch = function(examId, batchIdx) {
     return origSetItem.call(this, key, val);
   };
 })();
+
+/* =========================================
+   SEPARATE PRACTICE RESULTS FROM OFFICIAL EXAM RESULTS
+========================================= */
+
+(function separatePracticeFromOfficialResults() {
+  var origSetItem = localStorage.setItem;
+  localStorage.setItem = function(key, val) {
+    if (key === "cbtResults" && typeof val === "string") {
+      try {
+        var list = JSON.parse(val);
+        if (Array.isArray(list) && list.length > 0) {
+          var last = list[list.length - 1];
+          var courseTitle = (last && last.course) || "";
+          var isOfficialExam = /\(Scheduled Exam\)/i.test(courseTitle);
+          
+          if (last && !isOfficialExam) {
+            // Remove practice attempt from official cbtResults
+            list.pop();
+            var practiceList = JSON.parse(localStorage.getItem("practiceResults")) || [];
+            practiceList.push(last);
+            origSetItem.call(this, "practiceResults", JSON.stringify(practiceList));
+            return;
+          }
+        }
+      } catch (e) {}
+    }
+    return origSetItem.call(this, key, val);
+  };
+})();
