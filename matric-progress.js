@@ -460,13 +460,22 @@ window.getStudentCompletedResultsMap = function(student) {
   allResults.forEach(function(r) {
     if (!r) return;
     if (schoolName && (r.institution || r.school) && !mpSameSchool(r.institution || r.school, schoolName)) return;
+    
     var match =
       (matricLow && (r.matricNumber || "").trim().toLowerCase() === matricLow) ||
       (emailLow && (r.studentEmail || "").trim().toLowerCase() === emailLow) ||
       (nameLow && (r.student || "").trim().toLowerCase() === nameLow);
     if (!match) return;
     
-    var key = normalizeCourseKey(r.course);
+    // Exclude Practice Tests & Easy CBT from official GPA / CGPA / Curriculum completion
+    var rawCourse = (r.course || "").trim();
+    if (/\((Easy CBT|Practice)\)/i.test(rawCourse)) return;
+    if (!/\(Scheduled Exam\)/i.test(rawCourse)) return;
+    
+    // Only include results officially ratified/approved by the School Admin / Exam Officer
+    if (!r.approved && r.status !== "Approved") return;
+    
+    var key = normalizeCourseKey(rawCourse);
     if (!key) return;
     if (!map[key] || Number(r.percentage) > Number(map[key].percentage)) {
       map[key] = r;
