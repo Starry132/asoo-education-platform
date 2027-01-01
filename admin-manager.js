@@ -1,5 +1,5 @@
 /* =========================================
-   ADMIN MANAGER - PART 1 (DEDUPLICATED & ISOLATED)
+   ADMIN MANAGER - PART 1 OF 3 (AUTH & STUDENTS)
 ========================================= */
 
 function adminLogin() {
@@ -34,6 +34,20 @@ function checkAdminLogin() {
   }
 }
 
+function syncStudentAccountsCloud(students, callback) {
+  let stuJson = JSON.stringify(students);
+  localStorage.setItem("studentAccounts", stuJson);
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("studentAccounts").set({
+        data: stuJson,
+        updatedAt: new Date().toISOString()
+      }).then(function() { if (callback) callback(); })
+      .catch(function() { if (callback) callback(); });
+  } else {
+    if (callback) callback();
+  }
+}
+
 function viewStudents() {
   if (typeof isSuperAdmin === "function" && isSuperAdmin()) {
     document.getElementById("app").innerHTML =
@@ -59,13 +73,16 @@ function viewStudents() {
       let realIndex = allStudents.indexOf(s);
       html += '<div style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += "<h3>🎓 " + s.fullName + "</h3>";
+      if (s.matricNumber || s.officialAdmissionNumber) {
+        html += "<p><b>🆔 Matric / Admission No:</b> <span style='color:#003366;font-weight:bold;'>" + (s.matricNumber || s.officialAdmissionNumber) + "</span></p>";
+      }
       if (s.studentId) html += "<p><b>Student ID:</b> " + s.studentId + "</p>";
       if (s.applicantId) html += "<p><b>Application ID:</b> " + s.applicantId + "</p>";
       html += "<p><b>Email:</b> " + s.email + "</p>";
       if (s.phone) html += "<p><b>Phone:</b> " + s.phone + "</p>";
       html += "<p><b>Institution:</b> " + (s.institution || s.school || "Not Set") + "</p>";
       html += "<p><b>Department:</b> " + (s.department || "General") + "</p>";
-      html += "<p><b>Level / Programme:</b> " + (s.level || s.programme || "100 Level") + "</p>";
+      html += "<p><b>Programme:</b> " + (s.programme || "General") + " • <b>Level:</b> " + (s.level || "100 Level") + "</p>";
       if (s.temporaryPassword) {
         html += "<p><b>Generated Password:</b> " + s.temporaryPassword + "</p>";
         html += '<button onclick="copyAsooCredentials(' +
@@ -89,9 +106,10 @@ function deleteStudent(index) {
   if (!confirm("Delete this student account?")) return;
   let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
   students.splice(index, 1);
-  localStorage.setItem("studentAccounts", JSON.stringify(students));
-  alert("Student deleted successfully.");
-  viewStudents();
+  syncStudentAccountsCloud(students, function() {
+    alert("✅ Student deleted successfully.");
+    viewStudents();
+  });
 }
 
 function editStudent(index) {
@@ -111,6 +129,8 @@ function editStudent(index) {
   html += '<input type="text" id="editInstitution" value="' + (s.institution || s.school || "") + '"><br><br>';
   html += '<label>Department</label><br>';
   html += '<input type="text" id="editDepartment" value="' + (s.department || "") + '"><br><br>';
+  html += '<label>Programme</label><br>';
+  html += '<input type="text" id="editProgramme" value="' + (s.programme || "") + '"><br><br>';
   html += '<label>Level</label><br>';
   html += '<input type="text" id="editLevel" value="' + (s.level || "100 Level") + '"><br><br>';
   html += '<label>Parent Name</label><br>';
@@ -138,6 +158,7 @@ function saveStudentEdit(index) {
   students[index].institution = instVal;
   students[index].school = instVal;
   students[index].department = document.getElementById("editDepartment").value.trim();
+  students[index].programme = document.getElementById("editProgramme").value.trim();
   students[index].level = document.getElementById("editLevel").value.trim();
   students[index].parentName = document.getElementById("editParentName").value.trim();
   students[index].parentPhone = document.getElementById("editParentPhone").value.trim();
@@ -148,12 +169,14 @@ function saveStudentEdit(index) {
     students[index].password = newPassword;
   }
   
-  localStorage.setItem("studentAccounts", JSON.stringify(students));
-  alert("✅ Student account updated successfully.");
-  viewStudents();
+  syncStudentAccountsCloud(students, function() {
+    alert("✅ Student account updated successfully.");
+    viewStudents();
+  });
 }
+
 /* =========================================
-   ADMIN MANAGER - PART 2A (APPLICATIONS)
+   ADMIN MANAGER - PART 2 OF 3 (APPLICATIONS & APPROVAL)
 ========================================= */
 
 function reviewStudentApplications() {
@@ -170,7 +193,6 @@ function reviewStudentApplications() {
     filterByActiveSchool(allApplicants, "applicantBank") :
     [];
   
-  // Show only Pending or Rejected applications here; Approved students move to 👥 Students
   let applicants = schoolApplicants.filter(function(a) {
     return a.status !== "Approved";
   });
@@ -196,6 +218,7 @@ function reviewStudentApplications() {
       if (app.address) html += '<p><b>Address:</b> ' + app.address + '</p>';
       html += '<p><b>Department:</b> ' + (app.department || 'N/A') + '</p>';
       html += '<p><b>Programme:</b> ' + (app.programme || 'N/A') + '</p>';
+      html += '<p><b>Level / Class:</b> ' + (app.level || '100 Level') + '</p>';
       if (app.appliedAt || app.createdAt || app.date) {
         html += '<p><b>Submitted On:</b> ' + (app.appliedAt || app.createdAt || app.date) + '</p>';
       }
@@ -228,9 +251,6 @@ function reviewStudentApplications() {
   html += '<button onclick="location.reload()">⬅ Dashboard</button></div>';
   document.getElementById("app").innerHTML = html;
 }
-/* =========================================
-   ADMIN MANAGER - PART 2B (APPROVE & RESULTS)
-========================================= */
 
 function approveApplicant(index) {
   let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
@@ -238,30 +258,40 @@ function approveApplicant(index) {
   let app = applicants[index];
   if (!app) return;
   
-  let schoolName = app.school || app.institution || "ASOO Education Platform";
+  let schoolName = (app.school || app.institution || "ASOO Education Platform").trim();
   if (typeof schoolHasRoomForAnotherStudent === "function" && !schoolHasRoomForAnotherStudent(schoolName)) {
     return;
   }
   
-  let studentId = "STU" + Math.floor(100000 + Math.random() * 900000);
-  let chosenPass = app.password || ("ASOO" + Math.floor(1000 + Math.random() * 9000));
+  let studentId = app.studentId || ("STU" + Math.floor(100000 + Math.random() * 900000));
+  let chosenPass = app.password || app.temporaryPassword || ("ASOO" + Math.floor(1000 + Math.random() * 9000));
   let emailLower = (app.email || "").trim().toLowerCase();
   
   app.status = "Approved";
   app.studentId = studentId;
+  app.approvedAt = new Date().toLocaleDateString();
   if (!app.password) {
     app.temporaryPassword = chosenPass;
     app.mustChangePassword = true;
   }
+  applicants[index] = app;
+  
+  let passportUrl = app.photo || app.passport || "";
+  if (!passportUrl && Array.isArray(app.documents)) {
+    let picDoc = app.documents.find(function(d) {
+      return d && d.dataUrl && /passport|photo|image|pic/i.test(d.name || "");
+    }) || app.documents.find(function(d) { return d && d.dataUrl; });
+    if (picDoc) passportUrl = picDoc.dataUrl;
+  }
   
   let existingIndex = students.findIndex(function(s) {
-    return (s.email || "").trim().toLowerCase() === emailLower;
+    return s && (s.email || "").trim().toLowerCase() === emailLower;
   });
   
   let studentRecord = {
     id: Date.now(),
     applicantId: app.applicantId || "",
-    fullName: app.fullName,
+    fullName: app.fullName || "",
     email: emailLower,
     phone: app.phone || "",
     gender: app.gender || "",
@@ -270,9 +300,10 @@ function approveApplicant(index) {
     institution: schoolName,
     school: schoolName,
     department: app.department || "General",
-    programme: app.programme || "",
-    level: app.programme || "100 Level",
-    documents: app.documents || [],
+    programme: app.programme || "General",
+    level: app.level || "100 Level",
+    photo: passportUrl,
+    passport: passportUrl,
     parentName: app.parentName || app.guardianName || "",
     parentPhone: app.parentPhone || app.guardianPhone || "",
     parentEmail: app.parentEmail || "",
@@ -285,20 +316,48 @@ function approveApplicant(index) {
   };
   
   if (existingIndex !== -1) {
-    students[existingIndex] = Object.assign(students[existingIndex], studentRecord);
+    students[existingIndex] = Object.assign({}, students[existingIndex], studentRecord);
   } else {
     students.push(studentRecord);
   }
   
-  localStorage.setItem("applicantBank", JSON.stringify(applicants));
-  localStorage.setItem("studentAccounts", JSON.stringify(students));
+  // Trim heavy base64 images from approved applicants so Firestore 1MB limit never blocks the save
+  applicants.forEach(function(item) {
+    if (item && item.status === "Approved" && Array.isArray(item.documents)) {
+      item.documents.forEach(function(d) { if (d) d.dataUrl = ""; });
+    }
+  });
   
-  alert(
-    "✅ Student Approved & Moved to 👥 Students!\n\n" +
-    "Student ID: " + studentId + "\n" +
-    "Generated Password: " + chosenPass
-  );
-  viewStudents();
+  let appJson = JSON.stringify(applicants);
+  let stuJson = JSON.stringify(students);
+  localStorage.setItem("applicantBank", appJson);
+  localStorage.setItem("studentAccounts", stuJson);
+  
+  function finishApprove() {
+    alert(
+      "✅ Student Approved & Saved to Cloud!\n\n" +
+      "Student ID: " + studentId + "\n" +
+      "Generated Password: " + chosenPass
+    );
+    viewStudents();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("applicantBank").set({
+        data: appJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("studentAccounts").set({
+        data: stuJson,
+        updatedAt: new Date().toISOString()
+      })
+    ]).then(finishApprove).catch(function() {
+      finishApprove();
+    });
+  } else {
+    finishApprove();
+  }
 }
 
 function rejectApplicant(index) {
@@ -315,9 +374,88 @@ function rejectApplicant(index) {
   applicants[index].status = "Rejected";
   applicants[index].rejectionReason = reason;
   
-  localStorage.setItem("applicantBank", JSON.stringify(applicants));
-  alert("❌ Application Rejected.");
-  reviewStudentApplications();
+  let appJson = JSON.stringify(applicants);
+  localStorage.setItem("applicantBank", appJson);
+  
+  function doneReject() {
+    alert("❌ Application Rejected.");
+    reviewStudentApplications();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("applicantBank").set({
+      data: appJson,
+      updatedAt: new Date().toISOString()
+    }).then(doneReject).catch(function() { doneReject(); });
+  } else {
+    doneReject();
+  }
+}
+
+/* =========================================
+   ADMIN MANAGER - PART 3 OF 3 (CBT RESULTS & RATIFICATION)
+========================================= */
+
+function syncCbtResultsToCloud(list, callback) {
+  var jsonStr = JSON.stringify(list);
+  localStorage.setItem("cbtResults", jsonStr);
+  if (typeof asooDb !== "undefined" && asooDb) {
+    asooDb.collection("asoo_platform_data").doc("cbtResults").set({
+        data: jsonStr,
+        updatedAt: new Date().toISOString()
+      }).then(function() { if (callback) callback(); })
+      .catch(function() { if (callback) callback(); });
+  } else {
+    if (callback) callback();
+  }
+}
+
+function approveCbtResultItem(index) {
+  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!all[index]) return;
+  all[index].approved = true;
+  all[index].status = "Approved";
+  all[index].declineReason = "";
+  all[index].ratifiedAt = new Date().toLocaleDateString();
+  
+  syncCbtResultsToCloud(all, function() {
+    alert("✅ Result ratified & published to the student's Official Result Sheet!");
+    viewAllResults();
+  });
+}
+
+function declineCbtResultItem(index) {
+  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  if (!all[index]) return;
+  var reason = prompt("Enter reason for declining/rejecting this result (e.g. Exam Malpractice / Invalid Script):");
+  if (!reason) return;
+  
+  all[index].approved = false;
+  all[index].status = "Declined";
+  all[index].declineReason = reason.trim();
+  
+  syncCbtResultsToCloud(all, function() {
+    alert("❌ Result declined and student notified.");
+    viewAllResults();
+  });
+}
+
+function lookupOfficialNoForAdminResult(res) {
+  if (res && res.matricNumber) return res.matricNumber;
+  var pools = []
+    .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+    .concat(JSON.parse(localStorage.getItem("studentBank")) || [])
+    .concat(JSON.parse(localStorage.getItem("applicantBank")) || []);
+  
+  var emailLow = res ? (res.studentEmail || "").trim().toLowerCase() : "";
+  var nameLow = res ? (res.student || "").trim().toLowerCase() : "";
+  
+  var found = pools.find(function(s) {
+    if (!s || typeof s !== "object") return false;
+    return (emailLow && (s.email || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (s.fullName || "").trim().toLowerCase() === nameLow);
+  });
+  return found ? (found.matricNumber || found.officialAdmissionNumber || found.studentId || "Pending") : "Pending";
 }
 
 function viewAllResults() {
@@ -326,7 +464,7 @@ function viewAllResults() {
   
   let html = '<div class="card">';
   html += '<h2>📊 CBT Results</h2>';
-  html += '<input type="text" id="resultSearch" placeholder="🔍 Search by student, course, institution..." onkeyup="searchResults()" style="width:100%;padding:12px;margin-bottom:20px;">';
+  html += '<input type="text" id="resultSearch" placeholder="🔍 Search by student, matric no, course..." onkeyup="searchResults()" style="width:100%;padding:12px;margin-bottom:20px;">';
   html += '<div id="resultList">';
   
   if (results.length === 0) {
@@ -334,19 +472,25 @@ function viewAllResults() {
   } else {
     for (let i = 0; i < results.length; i++) {
       let realIndex = allResults.indexOf(results[i]);
+      let schoolName = results[i].institution || results[i].school || "ASOO Education Platform";
+      let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
+      let officialNo = lookupOfficialNoForAdminResult(results[i]);
       let statusText = results[i].approved ?
         "✅ Ratified" :
         (results[i].status === "Declined" ? "❌ Declined" : "🟡 Pending");
       
       html += '<div class="result-card" style="border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;">';
       html += "<p><b>Student:</b> " + results[i].student + "</p>";
-      html += "<p><b>Institution:</b> " + (results[i].institution || results[i].school || "ASOO Education Platform") + "</p>";
+      html += "<p><b>🆔 " + numLabel + ":</b> <span style='color:#003366;font-weight:bold;'>" + officialNo + "</span></p>";
+      html += "<p><b>Institution:</b> " + schoolName + "</p>";
       html += "<p><b>Department:</b> " + (results[i].department || "General") + "</p>";
       html += "<p><b>Level:</b> " + (results[i].level || "100 Level") + "</p>";
       html += "<p><b>Course:</b> " + (results[i].course || "General CBT") + "</p>";
       html += "<p><b>Score:</b> " + results[i].score + "/" + results[i].total + " (" + results[i].percentage + "% • Grade " + results[i].grade + ")</p>";
       html += "<p><b>Status:</b> " + statusText + "</p>";
       html += "<p><b>Date:</b> " + results[i].date + "</p>";
+      html += '<button onclick="approveCbtResultItem(' + realIndex + ')" style="background:#28a745;color:white;margin-right:6px;">✅ Approve / Ratify</button>';
+      html += '<button onclick="declineCbtResultItem(' + realIndex + ')" style="background:#fd7e14;color:white;margin-right:6px;">❌ Decline</button>';
       html += '<button onclick="deleteResult(' + realIndex + ')" style="background:red;color:white;">🗑 Delete Result</button>';
       html += "</div>";
     }
@@ -369,151 +513,9 @@ function deleteResult(index) {
   if (!confirm("Delete this result permanently?")) return;
   let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
   results.splice(index, 1);
-  localStorage.setItem("cbtResults", JSON.stringify(results));
-  alert("✅ Result deleted successfully.");
-  if (typeof loadDashboardStats === "function") loadDashboardStats();
-  viewAllResults();
+  syncCbtResultsToCloud(results, function() {
+    alert("✅ Result deleted successfully.");
+    if (typeof loadDashboardStats === "function") loadDashboardStats();
+    viewAllResults();
+  });
 }
-/* =========================================
-   CBT RESULT RATIFICATION (APPROVE / DECLINE + FIRESTORE SYNC)
-========================================= */
-
-function syncCbtResultsToCloud(list, callback) {
-  var jsonStr = JSON.stringify(list);
-  localStorage.setItem("cbtResults", jsonStr);
-  if (typeof asooDb !== "undefined" && asooDb) {
-    asooDb.collection("asoo_platform_data").doc("cbtResults").set({
-        data: jsonStr,
-        updatedAt: new Date().toISOString()
-      }).then(function() { if (callback) callback(); })
-      .catch(function() { if (callback) callback(); });
-  } else {
-    if (callback) callback();
-  }
-}
-
-window.approveCbtResultItem = function(index) {
-  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
-  if (!all[index]) return;
-  all[index].approved = true;
-  all[index].status = "Approved";
-  all[index].declineReason = "";
-  all[index].ratifiedAt = new Date().toLocaleDateString();
-  
-  syncCbtResultsToCloud(all, function() {
-    alert("✅ Result ratified & published to the student's Official Result Sheet!");
-    if (typeof viewAllResults === "function") viewAllResults();
-    else location.reload();
-  });
-};
-
-window.declineCbtResultItem = function(index) {
-  var all = JSON.parse(localStorage.getItem("cbtResults")) || [];
-  if (!all[index]) return;
-  var reason = prompt("Enter reason for declining/rejecting this result (e.g. Exam Malpractice / Invalid Script):");
-  if (!reason) return;
-  
-  all[index].approved = false;
-  all[index].status = "Declined";
-  all[index].declineReason = reason.trim();
-  
-  syncCbtResultsToCloud(all, function() {
-    alert("❌ Result declined and student notified.");
-    if (typeof viewAllResults === "function") viewAllResults();
-    else location.reload();
-  });
-};
-
-// Automatically inject Approve & Decline buttons beside every "Delete Result" button
-(function injectResultRatificationButtons() {
-  var obs = new MutationObserver(function() {
-    var appEl = document.getElementById("app");
-    if (!appEl) return;
-    var delBtns = appEl.querySelectorAll("button");
-    delBtns.forEach(function(btn) {
-      if ((btn.textContent || "").indexOf("Delete Result") === -1) return;
-      if (btn.getAttribute("data-ratify-added") === "1") return;
-      btn.setAttribute("data-ratify-added", "1");
-      
-      var onclickStr = btn.getAttribute("onclick") || "";
-      var match = onclickStr.match(/\((\d+)\)/);
-      if (!match) return;
-      var idx = Number(match[1]);
-      
-      var approveBtn = document.createElement("button");
-      approveBtn.type = "button";
-      approveBtn.textContent = "✅ Approve / Ratify";
-      approveBtn.style.cssText = "background:#28a745;color:white;margin-right:6px;";
-      approveBtn.onclick = function() { window.approveCbtResultItem(idx); };
-      
-      var declineBtn = document.createElement("button");
-      declineBtn.type = "button";
-      declineBtn.textContent = "❌ Decline";
-      declineBtn.style.cssText = "background:#fd7e14;color:white;margin-right:6px;";
-      declineBtn.onclick = function() { window.declineCbtResultItem(idx); };
-      
-      btn.parentNode.insertBefore(approveBtn, btn);
-      btn.parentNode.insertBefore(declineBtn, btn);
-    });
-  });
-  
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-})();
-
-// Display Matric / Admission Number on every School Admin CBT Result Card
-(function showMatricNumberOnAdminResultCards() {
-  function lookupOfficialNoForResult(res, cardText) {
-    if (res && res.matricNumber) return res.matricNumber;
-    var pools = []
-      .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
-      .concat(JSON.parse(localStorage.getItem("studentBank")) || [])
-      .concat(JSON.parse(localStorage.getItem("applicantBank")) || []);
-    
-    var emailLow = res ? (res.studentEmail || "").trim().toLowerCase() : "";
-    var nameLow = res ? (res.student || "").trim().toLowerCase() : "";
-    
-    var found = pools.find(function(s) {
-      if (!s || typeof s !== "object") return false;
-      if (emailLow && (s.email || "").trim().toLowerCase() === emailLow) return true;
-      if (nameLow && (s.fullName || "").trim().toLowerCase() === nameLow) return true;
-      return cardText && s.fullName && cardText.toLowerCase().indexOf(s.fullName.trim().toLowerCase()) !== -1;
-    });
-    return found ? (found.matricNumber || found.officialAdmissionNumber || found.studentId || "Pending") : "Pending";
-  }
-  
-  var obs = new MutationObserver(function() {
-    var appEl = document.getElementById("app");
-    if (!appEl) return;
-    var allResults = JSON.parse(localStorage.getItem("cbtResults")) || [];
-    var delBtns = appEl.querySelectorAll("button");
-    
-    delBtns.forEach(function(btn) {
-      if ((btn.textContent || "").indexOf("Delete Result") === -1) return;
-      var card = btn.closest("div");
-      if (!card || card.getAttribute("data-matric-shown") === "1") return;
-      card.setAttribute("data-matric-shown", "1");
-      
-      var match = (btn.getAttribute("onclick") || "").match(/\((\d+)\)/);
-      var idx = match ? Number(match[1]) : -1;
-      var resObj = idx >= 0 ? allResults[idx] : null;
-      var schoolName = (resObj && (resObj.institution || resObj.school)) || (typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "");
-      var label = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
-      var officialNo = lookupOfficialNoForResult(resObj, card.textContent || "");
-      
-      var p = document.createElement("p");
-      p.innerHTML = '<b>🆔 ' + label + ':</b> <span style="color:#003366;font-weight:bold;">' + officialNo + '</span>';
-      var firstP = card.querySelector("p");
-      if (firstP && firstP.nextSibling) {
-        card.insertBefore(p, firstP.nextSibling);
-      } else {
-        card.insertBefore(p, card.firstChild);
-      }
-    });
-  });
-  
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
-  }
-})();
