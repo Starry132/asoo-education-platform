@@ -666,3 +666,30 @@ function verifySchoolReceiptByNumber() {
     }
   };
 })();
+
+/* =========================================
+   AUTOMATIC MATRIC / ADMISSION NUMBER SYNC ON ANY PAID FEE
+========================================= */
+
+(function autoSyncMatricForAllPaidFees() {
+  function syncPaidFeesToMatric() {
+    var fees = JSON.parse(localStorage.getItem("feeBank")) || [];
+    var paidFees = fees.filter(function(f) { return f && f.status === "Paid"; });
+    if (paidFees.length === 0) return;
+    
+    paidFees.forEach(function(fee) {
+      if (typeof assignMatricNumberOnFeeCleared === "function") {
+        var num = assignMatricNumberOnFeeCleared(fee);
+        if (num && !fee.matricNumber) {
+          fee.matricNumber = num;
+        }
+      }
+    });
+    localStorage.setItem("feeBank", JSON.stringify(fees));
+  }
+  
+  window.addEventListener("load", function() {
+    syncPaidFeesToMatric();
+    setTimeout(syncPaidFeesToMatric, 1200);
+  });
+})();
