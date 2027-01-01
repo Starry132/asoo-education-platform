@@ -519,3 +519,169 @@ function deleteResult(index) {
     viewAllResults();
   });
 }
+
+/* =========================================
+   FAILSAFE CLOUD COMPACT & STUDENT DROPDOWN SYNC
+========================================= */
+
+function buildSafeStudentAccountsJson(students) {
+  var cleanList = students.map(function(s) {
+    if (!s || typeof s !== "object") return s;
+    var copy = Object.assign({}, s);
+    // Keep lightweight passport photo, strip bulky document arrays from studentAccounts so Firestore never exceeds 1MB
+    delete copy.documents;
+    return copy;
+  });
+  return JSON.stringify(cleanList);
+}
+
+// Override approveApplicant so it always strips bulky documents from studentAccounts & alerts if Firestore errors
+window.approveApplicant = function(index) {
+  let applicants = JSON.parse(localStorage.getItem("applicantBank")) || [];
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let app = applicants[index];
+  if (!app) return;
+  
+  let schoolName = (app.school || app.institution || "ASOO Education Platform").trim();
+  if (typeof schoolHasRoomForAnotherStudent === "function" && !schoolHasRoomForAnotherStudent(schoolName)) {
+    return;
+  }
+  
+  let studentId = app.studentId || ("STU" + Math.floor(100000 + Math.random() * 900000));
+  let chosenPass = app.password || app.temporaryPassword || ("ASOO" + Math.floor(1000 + Math.random() * 9000));
+  let emailLower = (app.email || "").trim().toLowerCase();
+  
+  app.status = "Approved";
+  app.studentId = studentId;
+  app.approvedAt = new Date().toLocaleDateString();
+  if (!app.password) {
+    app.temporaryPassword = chosenPass;
+    app.mustChangePassword = true;
+  }
+  applicants[index] = app;
+  
+  let passportUrl = app.photo || app.passport || "";
+  if (!passportUrl && Array.isArray(app.documents)) {
+    let picDoc = app.documents.find(function(d) {
+      return d && d.dataUrl && /passport|photo|image|pic/i.test(d.name || "");
+    }) || app.documents.find(function(d) { return d && d.dataUrl; });
+    if (picDoc) passportUrl = picDoc.dataUrl;
+  }
+  
+  let existingIndex = students.findIndex(function(s) {
+    return s && (s.email || "").trim().toLowerCase() === emailLower;
+  });
+  
+  let studentRecord = {
+    id: Date.now(),
+    applicantId: app.applicantId || "",
+    fullName: app.fullName || "",
+    email: emailLower,
+    phone: app.phone || "",
+    gender: app.gender || "",
+    dob: app.dob || "",
+    address: app.address || "",
+    institution: schoolName,
+    school: schoolName,
+    department: app.department || "General",
+    programme: app.programme || "General",
+    level: app.level || "100 Level",
+    photo: passportUrl,
+    passport: passportUrl,
+    parentName: app.parentName || app.guardianName || "",
+    parentPhone: app.parentPhone || app.guardianPhone || "",
+    parentEmail: app.parentEmail || "",
+    studentId: studentId,
+    password: chosenPass,
+    temporaryPassword: app.password ? "" : chosenPass,
+    mustChangePassword: !app.password,
+    role: "Student",
+    status: "Active"
+  };
+  
+  if (existingIndex !== -1) {
+    students[existingIndex] = Object.assign({}, students[existingIndex], studentRecord);
+  } else {
+    students.push(studentRecord);
+  }
+  
+  // Strip heavy base64 images from applicantBank so Firestore 1MB limit never blocks the save
+  applicants.forEach(function(item) {
+    if (item && Array.isArray(item.documents)) {
+      item.documents.forEach(function(d) { if (d) d.dataUrl = ""; });
+    }
+  });
+  
+  let appJson = JSON.stringify(applicants);
+  let stuJson = buildSafeStudentAccountsJson(students);
+  localStorage.setItem("applicantBank", appJson);
+  localStorage.setItem("studentAccounts", stuJson);
+  
+  function finishApprove() {
+    alert(
+      "✅ Student Approved & Saved!\n\n" +
+      "Name: " + app.fullName + "\n" +
+      "Student ID: " + studentId + "\n" +
+      "Generated Password: " + chosenPass
+    );
+    viewStudents();
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("applicantBank").set({
+        data: appJson,
+        updatedAt: new Date().toISOString()
+      }),
+      asooDb.collection("asoo_platform_data").doc("studentAccounts").set({
+        data: stuJson,
+        updatedAt: new Date().toISOString()
+      })
+    ]).then(finishApprove).catch(function(err) {
+      alert("⚠ Saved locally, cloud sync notice: " + (err && err.message ? err.message : "check connection"));
+      finishApprove();
+    });
+  } else {
+    finishApprove();
+  }
+};
+
+// Also clean deleted students from studentBank & applicantBank so deleted names never linger in School Fees dropdown
+window.deleteStudent = function(index) {
+  if (!confirm("Delete this student account?")) return;
+  let students = JSON.parse(localStorage.getItem("studentAccounts")) || [];
+  let target = students[index];
+  students.splice(index, 1);
+  
+  if (target) {
+    let emailLow = (target.email || "").trim().toLowerCase();
+    let stuId = (target.studentId || "").trim().toUpperCase();
+    
+    let sBank = (JSON.parse(localStorage.getItem("studentBank")) || []).filter(function(s) {
+      return s && (s.email || "").trim().toLowerCase() !== emailLow && (s.studentId || "").trim().toUpperCase() !== stuId;
+    });
+    localStorage.setItem("studentBank", JSON.stringify(sBank));
+    
+    let applicants = (JSON.parse(localStorage.getItem("applicantBank")) || []).filter(function(a) {
+      return a && (a.email || "").trim().toLowerCase() !== emailLow && (a.studentId || "").trim().toUpperCase() !== stuId;
+    });
+    localStorage.setItem("applicantBank", JSON.stringify(applicants));
+  }
+  
+  let stuJson = buildSafeStudentAccountsJson(students);
+  let appJson = localStorage.getItem("applicantBank") || "[]";
+  localStorage.setItem("studentAccounts", stuJson);
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("studentAccounts").set({ data: stuJson, updatedAt: new Date().toISOString() }),
+      asooDb.collection("asoo_platform_data").doc("applicantBank").set({ data: appJson, updatedAt: new Date().toISOString() })
+    ]).then(function() {
+      alert("✅ Student deleted from Students & Fee Dropdown.");
+      viewStudents();
+    }).catch(function() { viewStudents(); });
+  } else {
+    alert("✅ Student deleted.");
+    viewStudents();
+  }
+};
