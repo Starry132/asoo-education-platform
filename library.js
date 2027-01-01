@@ -309,3 +309,41 @@ window.openStudentMaterial = function(id) {
 };
 
 window.addEventListener("load", migratePracticeResultsFromOfficial);
+
+/* =========================================
+   SELF-STUDY PRACTICE CBT INSIDE STUDY LIBRARY
+========================================= */
+
+(function mountPracticeBoxInStudyLibrary() {
+  var origStudentLibrary = window.studentLibrary;
+  window.studentLibrary = function() {
+    if (typeof origStudentLibrary === "function") {
+      origStudentLibrary();
+    }
+    setTimeout(function() {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+      var card = appEl.querySelector(".card");
+      var scoreBtn = card ? card.querySelector("button[onclick*='viewLibraryPracticeScores']") : null;
+      if (!card || !scoreBtn || document.getElementById("libSelfStudyTestBox")) return;
+      
+      var box = document.createElement("div");
+      box.id = "libSelfStudyTestBox";
+      box.style.cssText = "background:#f0fdf4;border:2px solid #28a745;padding:14px;border-radius:10px;margin-bottom:14px;";
+      box.innerHTML =
+        '<h3 style="margin:0 0 8px 0;color:#15803d;">📝 Self-Study Practice Test</h3>' +
+        '<p style="margin:0 0 10px 0;font-size:13px;color:#555;">Select a course/subject below to practice before your official school exam.</p>' +
+        '<select id="course" style="margin-bottom:10px;"></select>' +
+        '<button id="startTestBtn" onclick="startTest()" style="width:100%;padding:14px;font-size:16px;background:#28a745;color:white;border:none;border-radius:8px;cursor:pointer;">📝 Start Practice Test</button>';
+      
+      card.insertBefore(box, scoreBtn);
+      
+      if (typeof isolateStudentCoursesAndProfile === "function") {
+        isolateStudentCoursesAndProfile();
+      }
+      if (typeof updateStudentPremiumBadges === "function") {
+        updateStudentPremiumBadges();
+      }
+    }, 120);
+  };
+})();
