@@ -166,35 +166,64 @@ function showSchoolUpgradeGateAlert(featureTitle) {
     });
   }
   
-  function syncAndLock() {
-    applyLocks();
-    if (typeof asooDb !== "undefined" && asooDb) {
-      Promise.all([
-        asooDb.collection("asoo_platform_data").doc("premiumBank").get(),
-        asooDb.collection("asoo_platform_data").doc(GATE_SETTING_KEY).get()
-      ]).then(function(docs) {
-        if (docs[0].exists && docs[0].data().data) {
-          localStorage.setItem("premiumBank", docs[0].data().data);
-        }
-        if (docs[1].exists && docs[1].data().data !== undefined) {
-          localStorage.setItem(GATE_SETTING_KEY, docs[1].data().data);
-        }
+  function unlockAllButtons() {
+  var lockedBtns = document.querySelectorAll('button[data-pro-locked="1"]');
+  lockedBtns.forEach(function(btn) {
+    btn.removeAttribute("data-pro-locked");
+    btn.innerHTML = btn.textContent.replace("🔒 Pro", "").trim();
+  });
+}
+
+function syncAndLock() {
+  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (mySchool && schoolHasActiveProSubscription(mySchool)) {
+    unlockAllButtons();
+    return;
+  }
+  
+  if (typeof asooDb !== "undefined" && asooDb) {
+    Promise.all([
+      asooDb.collection("asoo_platform_data").doc("premiumBank").get(),
+      asooDb.collection("asoo_platform_data").doc(GATE_SETTING_KEY).get()
+    ]).then(function(docs) {
+      if (docs[0].exists && docs[0].data().data) {
+        localStorage.setItem("premiumBank", docs[0].data().data);
+      }
+      if (docs[1].exists && docs[1].data().data !== undefined) {
+        localStorage.setItem(GATE_SETTING_KEY, docs[1].data().data);
+      }
+      var latestSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+      if (latestSchool && schoolHasActiveProSubscription(latestSchool)) {
+        unlockAllButtons();
+      } else {
         applyLocks();
-      }).catch(function() {});
-    }
-  }
-  
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncAndLock);
+      }
+    }).catch(function() {
+      applyLocks();
+    });
   } else {
-    syncAndLock();
+    applyLocks();
   }
-  
-  var obs = new MutationObserver(function() { applyLocks(); });
-  if (document.body) {
-    obs.observe(document.body, { childList: true, subtree: true });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", syncAndLock);
+} else {
+  syncAndLock();
+}
+
+var obs = new MutationObserver(function() {
+  var s = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+  if (s && schoolHasActiveProSubscription(s)) {
+    unlockAllButtons();
+  } else {
+    applyLocks();
   }
-  setTimeout(syncAndLock, 700);
+});
+if (document.body) {
+  obs.observe(document.body, { childList: true, subtree: true });
+}
+setTimeout(syncAndLock, 700);
 })();
 
 window.addEventListener("load", function() {

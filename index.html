@@ -398,9 +398,36 @@ function fixStudentPortalCardFields() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) return;
   
+  // Force-heal Matric/Admission Number if fee is Paid
+  if (typeof hasStudentClearedSchoolFees === "function") {
+    hasStudentClearedSchoolFees(student);
+    student = JSON.parse(localStorage.getItem("loggedInStudent") || "null") || student;
+  }
+  
+  // Force-heal Programme & Level from studentAccounts / applicantBank if missing
+  let emailLow = (student.email || "").trim().toLowerCase();
+  let stuId = (student.studentId || "").trim().toUpperCase();
+  let pools = []
+    .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+    .concat(JSON.parse(localStorage.getItem("applicantBank")) || [])
+    .concat(JSON.parse(localStorage.getItem("studentBank")) || []);
+  let rec = pools.find(function(r) {
+    return r && ((stuId && (r.studentId || "").trim().toUpperCase() === stuId) ||
+      (emailLow && (r.email || "").trim().toLowerCase() === emailLow));
+  });
+  if (rec) {
+    if (!student.programme && rec.programme) student.programme = rec.programme;
+    if (!student.level && rec.level) student.level = rec.level;
+    if (!student.department && rec.department) student.department = rec.department;
+    if (!student.matricNumber && rec.matricNumber) student.matricNumber = rec.matricNumber;
+    localStorage.setItem("loggedInStudent", JSON.stringify(student));
+  }
+  
   let schoolName = (student.institution || student.school || "Not Set").trim();
   let numLabel = typeof getOfficialNumberLabel === "function" ? getOfficialNumberLabel(schoolName) : "Matric / Admission No";
-  let officialNo = typeof getStudentOfficialNumber === "function" ? getStudentOfficialNumber(student) : (student.matricNumber || student.officialAdmissionNumber || "");
+  let officialNo = typeof getStudentOfficialNumber === "function" ?
+    getStudentOfficialNumber(student) :
+    (student.matricNumber || student.officialAdmissionNumber || "");
   
   let lblEl = document.getElementById("profileOfficialNoLabel");
   let noEl = document.getElementById("profileOfficialNo");
