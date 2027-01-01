@@ -1,5 +1,5 @@
 /* =========================================
-   STUDY LIBRARY MANAGER - PART 1 (SCHOOL-ISOLATED & COURSE-GROUPED)
+   STUDY LIBRARY & PRACTICE SCORES - PART 1
 ========================================= */
 
 const LIBRARY_KEY = "libraryBank";
@@ -23,6 +23,36 @@ function saveLibraryMaterials(list, callback) {
       .catch(function() { if (callback) callback(); });
   } else {
     if (callback) callback();
+  }
+}
+
+// Automatically move any non-(Scheduled Exam) practice tests out of official cbtResults into practiceResults
+function migratePracticeResultsFromOfficial() {
+  let official = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  let practice = JSON.parse(localStorage.getItem("practiceResults")) || [];
+  let keptOfficial = [];
+  let moved = false;
+  
+  official.forEach(function(r) {
+    if (!r) return;
+    let cName = (r.course || "").trim();
+    if (/\(Scheduled Exam\)/i.test(cName)) {
+      keptOfficial.push(r);
+    } else {
+      practice.push(r);
+      moved = true;
+    }
+  });
+  
+  if (moved) {
+    localStorage.setItem("cbtResults", JSON.stringify(keptOfficial));
+    localStorage.setItem("practiceResults", JSON.stringify(practice));
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("cbtResults").set({
+        data: JSON.stringify(keptOfficial),
+        updatedAt: new Date().toISOString()
+      }).catch(function() {});
+    }
   }
 }
 
@@ -86,9 +116,6 @@ window.libraryManager = function() {
       html += '<span style="background:#eef4fb;color:#003366;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:bold;">📚 ' + (m.course || "General") + '</span>';
       html += '<h4 style="margin:8px 0 4px 0;">' + m.title + '</h4>';
       html += '<p style="margin:0 0 6px 0;font-size:13px;color:#555;"><b>Format:</b> ' + (m.type || "Note") + ' • <b>Date:</b> ' + (m.date || "") + '</p>';
-      if (isSuper) {
-        html += '<p style="margin:0 0 6px 0;"><b>Institution:</b> ' + (m.institution || m.school || "Unassigned") + '</p>';
-      }
       html += '<button onclick="deleteLibraryMaterial(' + realIdx + ')" style="background:#dc3545;color:white;">🗑 Delete</button>';
       html += '</div>';
     }
@@ -98,16 +125,10 @@ window.libraryManager = function() {
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 };
-/* =========================================
-   STUDY LIBRARY MANAGER - PART 2 (SAVE, COURSE CARDS & VIEWER)
-========================================= */
 
 window.saveLibraryMaterial = function() {
   let mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if (!mySchool) {
-    alert("⚠ Sign in as a School Administrator or Staff to upload materials.");
-    return;
-  }
+  if (!mySchool) return;
   
   let course = document.getElementById("libCourse").value.trim();
   let title = document.getElementById("libTitle").value.trim();
@@ -146,9 +167,15 @@ window.deleteLibraryMaterial = function(index) {
   saveLibraryMaterials(all, function() { libraryManager(); });
 };
 
+/* =========================================
+   STUDY LIBRARY & PRACTICE SCORES - PART 2
+========================================= */
+
 window.studentLibrary = function() {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   if (!student) { alert("Please login first."); return; }
+  
+  migratePracticeResultsFromOfficial();
   
   function renderByCourse() {
     let mySchool = (student.institution || student.school || "").trim();
@@ -158,7 +185,7 @@ window.studentLibrary = function() {
     });
     
     let banner = typeof buildSchoolBrandBanner === "function" ?
-      buildSchoolBrandBanner(mySchool, "Official School Study Library") :
+      buildSchoolBrandBanner(mySchool, "Official School Study Library & Self-Study") :
       "";
     
     let grouped = {};
@@ -170,7 +197,8 @@ window.studentLibrary = function() {
     
     let html = '<div class="card">' + banner;
     html += '<h2>📚 ' + (mySchool || "School") + ' Study Library</h2>';
-    html += '<p style="color:#666;">Select a <b>Course Code</b> below to open its lecture notes, past questions, and study guides.</p><hr>';
+    html += '<button onclick="viewLibraryPracticeScores()" style="width:100%;padding:14px;font-size:16px;background:#6f42c1;color:white;border:none;border-radius:8px;cursor:pointer;margin-bottom:12px;">📈 View My Self-Study Practice Test Scores</button>';
+    html += '<p style="color:#666;">Select a <b>Course Code</b> below to open lecture notes, past questions, and study guides.</p><hr>';
     
     let courseKeys = Object.keys(grouped);
     if (courseKeys.length === 0) {
@@ -205,6 +233,51 @@ window.studentLibrary = function() {
   }
 };
 
+window.viewLibraryPracticeScores = function() {
+  let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  
+  migratePracticeResultsFromOfficial();
+  
+  let mySchool = (student.institution || student.school || "").trim();
+  let emailLow = (student.email || "").trim().toLowerCase();
+  let nameLow = (student.fullName || "").trim().toLowerCase();
+  
+  let allPractice = JSON.parse(localStorage.getItem("practiceResults")) || [];
+  let mine = allPractice.filter(function(r) {
+    if (!r) return false;
+    if (mySchool && (r.institution || r.school) && !libSameSchool(r.institution || r.school, mySchool)) return false;
+    return (emailLow && (r.studentEmail || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (r.student || "").trim().toLowerCase() === nameLow);
+  });
+  
+  let banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(mySchool, "Self-Study Practice Test History") :
+    "";
+  
+  let html = '<div class="card">' + banner;
+  html += '<h2>📈 My Practice Test Scores (' + mine.length + ')</h2>';
+  html += '<p style="color:#666;">Self-study practice tests help you prepare and do <b>not</b> affect your official GPA/CGPA or School Admin records.</p><hr>';
+  
+  if (mine.length === 0) {
+    html += '<p style="color:#666;">No practice tests taken yet. Use <b>Start Test</b> or <b>Easy CBT</b> to test your readiness.</p>';
+  } else {
+    for (let i = mine.length - 1; i >= 0; i--) {
+      let r = mine[i];
+      html += '<div style="border:1px solid #e5e7eb;border-left:5px solid #6f42c1;padding:12px;border-radius:8px;margin-bottom:10px;background:#faf8ff;">';
+      html += '<b>📘 ' + (r.course || "Practice Test") + '</b><br>';
+      html += 'Score: <b>' + r.score + ' / ' + r.total + ' (' + r.percentage + '% • Grade ' + r.grade + ')</b><br>';
+      html += '<small style="color:#555;">Date: ' + (r.date || "N/A") + '</small>';
+      html += '</div>';
+    }
+  }
+  
+  html += '<br><button onclick="studentLibrary()" style="background:#6f42c1;color:white;">📚 Back to Study Library</button> ';
+  html += '<button onclick="location.reload()">🏠 Dashboard</button>';
+  html += '</div>';
+  document.getElementById("app").innerHTML = html;
+};
+
 window.openStudentMaterial = function(id) {
   let student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
   let mySchool = student ? (student.institution || student.school || "").trim() : "";
@@ -234,3 +307,5 @@ window.openStudentMaterial = function(id) {
   html += '</div>';
   document.getElementById("app").innerHTML = html;
 };
+
+window.addEventListener("load", migratePracticeResultsFromOfficial);

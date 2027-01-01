@@ -504,3 +504,167 @@ window.getStudentCompletedResultsMap = function(student) {
     if (typeof origVerify === "function") origVerify();
   };
 })();
+
+/* =========================================
+   EXACT + COMPACT COURSE CODE MATCHER FOR GPA & ROADMAP
+========================================= */
+
+function compactCourseCode(rawName) {
+  return (rawName || "")
+    .replace(/\((Scheduled Exam|Easy CBT|Practice)\)/gi, "")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase();
+}
+
+function findResultForCurriculumCourse(courseObj, resultsList) {
+  var cTitle = (courseObj.name || courseObj.courseName || "").trim();
+  var cCompact = compactCourseCode(cTitle);
+  var cPrefix = cCompact.slice(0, 6);
+  if (!cCompact) return null;
+  
+  var best = null;
+  resultsList.forEach(function(r) {
+    var rCompact = compactCourseCode(r.course);
+    if (!rCompact) return;
+    var isMatch = (rCompact === cCompact) ||
+      (cPrefix.length >= 5 && (rCompact.indexOf(cPrefix) === 0 || cCompact.indexOf(rCompact) === 0));
+    if (isMatch && (!best || Number(r.percentage) > Number(best.percentage))) {
+      best = r;
+    }
+  });
+  return best;
+}
+
+window.verifyAndRenderStudentProgress = function() {
+  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) return;
+  
+  var schoolName = (student.institution || student.school || "").trim();
+  var numLabel = getOfficialNumberLabel(schoolName);
+  var periodLabel = getAcademicPeriodLabel(schoolName);
+  var isSec = typeof isSchoolSecondaryOrPrimary === "function" && isSchoolSecondaryOrPrimary(schoolName);
+  var officialNo = getStudentOfficialNumber(student);
+  
+  var entered = (document.getElementById("verifyMatricInput").value || "").trim().toUpperCase();
+  if (!entered) { alert("⚠ Please enter your " + numLabel + "."); return; }
+  if (entered !== officialNo.toUpperCase()) {
+    alert("❌ The " + numLabel + " entered does not match your official student record.");
+    return;
+  }
+  
+  var emailLow = (student.email || "").trim().toLowerCase();
+  var nameLow = (student.fullName || "").trim().toLowerCase();
+  var matricLow = officialNo.toLowerCase();
+  
+  var allResults = JSON.parse(localStorage.getItem("cbtResults")) || [];
+  var myScheduledResults = allResults.filter(function(r) {
+    if (!r) return false;
+    if (schoolName && (r.institution || r.school) && !mpSameSchool(r.institution || r.school, schoolName)) return false;
+    if (!/\(Scheduled Exam\)/i.test(r.course || "")) return false;
+    return (matricLow && (r.matricNumber || "").trim().toLowerCase() === matricLow) ||
+      (emailLow && (r.studentEmail || "").trim().toLowerCase() === emailLow) ||
+      (nameLow && (r.student || "").trim().toLowerCase() === nameLow);
+  });
+  
+  var ratifiedResults = myScheduledResults.filter(function(r) { return r.approved || r.status === "Approved"; });
+  var pendingResults = myScheduledResults.filter(function(r) { return !r.approved && r.status !== "Approved" && r.status !== "Declined"; });
+  
+  var curriculum = getStudentProgramCurriculum(student);
+  var takenList = [];
+  var pendingList = [];
+  var totalUnits = 0;
+  var totalQualityPoints = 0;
+  var totalPctSum = 0;
+  
+  var currentLevel = (student.level || "").trim();
+  var semUnits = 0;
+  var semQP = 0;
+  var semPctSum = 0;
+  var semCount = 0;
+  
+  curriculum.forEach(function(c) {
+    var res = findResultForCurriculumCourse(c, ratifiedResults);
+    var unit = Number(c.unit) || 1;
+    
+    if (res) {
+      var gInfo = scoreToNigerianGrade(res.percentage);
+      takenList.push({ course: c, result: res, gradeInfo: gInfo });
+      totalUnits += unit;
+      totalQualityPoints += (gInfo.point * unit);
+      totalPctSum += Number(res.percentage) || 0;
+      
+      if (!currentLevel || mpSameSchool(c.level, currentLevel)) {
+        semUnits += unit;
+        semQP += (gInfo.point * unit);
+        semPctSum += Number(res.percentage) || 0;
+        semCount++;
+      }
+    } else {
+      pendingList.push(c);
+    }
+  });
+  
+  var cgpa = totalUnits > 0 ? (totalQualityPoints / totalUnits).toFixed(2) : "0.00";
+  var gpa = semUnits > 0 ? (semQP / semUnits).toFixed(2) : cgpa;
+  var cumAvg = takenList.length > 0 ? (totalPctSum / takenList.length).toFixed(1) + "%" : "0.0%";
+  var termAvg = semCount > 0 ? (semPctSum / semCount).toFixed(1) + "%" : cumAvg;
+  
+  var banner = typeof buildSchoolBrandBanner === "function" ?
+    buildSchoolBrandBanner(schoolName, "Verified Student Academic Progress Report") :
+    "";
+  
+  var html = '<div class="card">' + banner;
+  html += '<h2>📊 Academic Progress Report</h2>';
+  html += '<p><b>Student:</b> ' + student.fullName + ' • <b>' + numLabel + ':</b> <span style="color:#003366;font-weight:bold;">' + officialNo + '</span></p>';
+  html += '<p><b>Department:</b> ' + (student.department || "General") + ' • <b>Programme:</b> ' + (student.programme || "General") + ' • <b>Level:</b> ' + (student.level || "100 Level") + '</p><hr>';
+  
+  if (pendingResults.length > 0) {
+    html += '<div style="background:#fff3cd;border:1px solid #ffc107;color:#856404;padding:10px;border-radius:8px;margin-bottom:14px;">';
+    html += '⏳ <b>' + pendingResults.length + ' Scheduled Exam(s)</b> awaiting School Admin / Exam Officer ratification before entering GPA/CGPA.';
+    html += '</div>';
+  }
+  
+  html += '<div class="stats-grid" style="margin-bottom:18px;">';
+  if (isSec) {
+    html += '<div class="stat-card"><h2>' + termAvg + '</h2><p>📈 Current ' + periodLabel + ' Average</p></div>';
+    html += '<div class="stat-card"><h2>' + cumAvg + '</h2><p>🏆 Cumulative Average</p></div>';
+  } else {
+    html += '<div class="stat-card"><h2>' + gpa + '</h2><p>📈 Current ' + periodLabel + ' GPA</p></div>';
+    html += '<div class="stat-card"><h2>' + cgpa + ' / 5.00</h2><p>🏆 Cumulative CGPA</p></div>';
+  }
+  html += '<div class="stat-card"><h2>' + takenList.length + ' / ' + curriculum.length + '</h2><p>✅ ' + (isSec ? "Subjects" : "Courses") + ' Completed</p></div>';
+  html += '</div>';
+  
+  html += '<h3>✅ Ratified & Completed ' + (isSec ? "Subjects" : "Courses") + ' (' + takenList.length + ')</h3>';
+  if (takenList.length === 0) {
+    html += '<p style="color:#666;">No ratified exams recorded yet.</p>';
+  } else {
+    takenList.forEach(function(item) {
+      var c = item.course;
+      var r = item.result;
+      var g = item.gradeInfo;
+      html += '<div style="border:1px solid #d4edda;background:#f8fff9;padding:12px;border-radius:8px;margin-bottom:10px;">';
+      html += '<b>' + c.name + '</b> (' + (c.level || "") + ' • ' + (c.semester || c.term || "") + (!isSec ? ' • ' + (c.unit || 1) + ' Units' : '') + ')<br>';
+      html += 'Score: <b>' + r.score + '/' + r.total + ' (' + r.percentage + '%)</b> • Grade: <b>' + g.grade + '</b> (' + g.remark + ')';
+      html += '</div>';
+    });
+  }
+  
+  html += '<hr><h3>⬜ Remaining ' + (isSec ? "Subjects" : "Courses") + ' Not Yet Taken (' + pendingList.length + ')</h3>';
+  if (pendingList.length === 0) {
+    html += '<p style="color:green;font-weight:bold;">🎉 All programme ' + (isSec ? "subjects" : "courses") + ' completed!</p>';
+  } else {
+    pendingList.forEach(function(c) {
+      html += '<div style="border:1px solid #eee;padding:10px;border-radius:8px;margin-bottom:8px;">';
+      html += '<b>' + c.name + '</b> — ' + (c.level || "") + ' • ' + (c.semester || c.term || "") + (!isSec ? ' • ' + (c.unit || 1) + ' Units' : '');
+      html += '</div>';
+    });
+  }
+  
+  html += '<br><button onclick="studentCurriculumRoadmap()" style="background:#003366;color:white;">🗺 View Full Graduation Roadmap</button> ';
+  html += '<button onclick="window.print()" style="background:#28a745;color:white;">🖨 Print Progress Sheet</button> ';
+  html += '<button onclick="location.reload()">🏠 Dashboard</button>';
+  html += '</div>';
+  
+  document.getElementById("app").innerHTML = html;
+};
