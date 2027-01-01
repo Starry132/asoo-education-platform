@@ -279,3 +279,14 @@ window.addEventListener("load", function() {
     };
   }
 });
+// Keep "🔒 Premium" badge off Student Clearance once school fees are cleared
+setInterval(function() {
+  var stu = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  var clrBtn = document.getElementById("studentClearanceBtn");
+  if (!stu || !clrBtn) return;
+  if (typeof hasStudentClearedSchoolFees === "function" && hasStudentClearedSchoolFees(stu)) {
+    if (clrBtn.innerHTML.indexOf("Premium") !== -1) {
+      clrBtn.innerHTML = "🎓 Student Clearance";
+    }
+  }
+}, 400);
