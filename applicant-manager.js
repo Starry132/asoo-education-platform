@@ -360,8 +360,41 @@ function loadApplicantLevels() {
   lvlSelect.innerHTML = options;
 }
 /* =========================================
-   APPLICANT MANAGER - PART 2B (FILE UPLOAD & CLOUD SAVE)
+   APPLICANT MANAGER - PART 2B (COMPRESSED UPLOAD & CLOUD MERGE SAVE)
 ========================================= */
+
+function compressApplicantImage(file) {
+  return new Promise(function(resolve) {
+    if (!file || !/^image\//i.test(file.type)) {
+      resolve("");
+      return;
+    }
+    let reader = new FileReader();
+    reader.onload = function(ev) {
+      let img = new Image();
+      img.onload = function() {
+        let maxDim = 480;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          let ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        let canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        let ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.65) || "");
+      };
+      img.onerror = function() { resolve(""); };
+      img.src = ev.target.result;
+    };
+    reader.onerror = function() { resolve(""); };
+    reader.readAsDataURL(file);
+  });
+}
 
 function readSelectedApplicantFiles() {
   let inputs = document.querySelectorAll('#applicantDocsContainer input[type="file"]');
@@ -372,31 +405,35 @@ function readSelectedApplicantFiles() {
     let file = inp.files[0];
     let docLabel = inp.getAttribute("data-doc-name") || "Document";
     
-    tasks.push(new Promise(function(resolve) {
-      if (file.size > 350 * 1024) {
-        resolve({
+    tasks.push(
+      compressApplicantImage(file).then(function(compressedUrl) {
+        return {
           name: docLabel,
-          fileName: file.name + " (" + Math.round(file.size / 1024) + " KB - attached)",
-          dataUrl: ""
-        });
-        return;
-      }
-      let reader = new FileReader();
-      reader.onload = function(ev) {
-        resolve({
-          name: docLabel,
-          fileName: file.name,
-          dataUrl: ev.target.result || ""
-        });
-      };
-      reader.onerror = function() {
-        resolve({ name: docLabel, fileName: file.name, dataUrl: "" });
-      };
-      reader.readAsDataURL(file);
-    }));
+          fileName: file.name + (compressedUrl ? "" : " (" + Math.round(file.size / 1024) + " KB - attached)"),
+          dataUrl: compressedUrl
+        };
+      })
+    );
   });
   
   return Promise.all(tasks);
+}
+
+function compactApplicantBankForFirestore(list) {
+  let json = JSON.stringify(list);
+  if (json.length <= 850000) return json;
+  
+  // Trim heavy base64 images from older Approved/Rejected applicants so new Pending applications always sync
+  for (let i = 0; i < list.length; i++) {
+    if (list[i] && list[i].status !== "Pending" && Array.isArray(list[i].documents)) {
+      list[i].documents.forEach(function(d) {
+        if (d && d.dataUrl) d.dataUrl = "";
+      });
+    }
+    json = JSON.stringify(list);
+    if (json.length <= 850000) break;
+  }
+  return json;
 }
 
 function submitPublicApplicant() {
@@ -416,55 +453,76 @@ function submitPublicApplicant() {
     return;
   }
   
-  let applicantBank = JSON.parse(localStorage.getItem("applicantBank")) || [];
-  
-  if (applicantBank.find(function(a) { return (a.email || "").toLowerCase() === email; })) {
-    alert("⚠ An application with this email already exists.");
-    return;
-  }
-  
   let applicantId = "APP" + Math.floor(100000 + Math.random() * 900000);
   
   readSelectedApplicantFiles().then(function(uploadedDocs) {
-    applicantBank.push({
-      applicantId: applicantId,
-      fullName: fullName,
-      email: email,
-      phone: phone,
-      gender: gender,
-      dob: dob,
-      address: address,
-      school: school,
-      institution: school,
-      department: department,
-      programme: programme,
-      level: level,
-      documents: uploadedDocs,
-      status: "Pending",
-      createdAt: new Date().toLocaleDateString()
-    });
-    
-    let appJson = JSON.stringify(applicantBank);
-    localStorage.setItem("applicantBank", appJson);
-    
-    function finishSubmit() {
-      alert(
-        "✅ Application Submitted!\n\n" +
-        "Your Application ID is: " + applicantId + "\n" +
-        "Save this ID and use 'Check Student Admission & Password' on login.html once your school approves you."
-      );
-      window.location.href = "login.html";
+    function saveWithLatestCloud(cloudList) {
+      let localList = JSON.parse(localStorage.getItem("applicantBank")) || [];
+      let merged = Array.isArray(cloudList) ? cloudList.slice() : localList.slice();
+      
+      localList.forEach(function(loc) {
+        if (loc && loc.applicantId && !merged.some(function(c) { return c.applicantId === loc.applicantId; })) {
+          merged.push(loc);
+        }
+      });
+      
+      if (merged.find(function(a) { return a && (a.email || "").toLowerCase() === email; })) {
+        alert("⚠ An application with this email already exists.");
+        return;
+      }
+      
+      merged.push({
+        applicantId: applicantId,
+        fullName: fullName,
+        email: email,
+        phone: phone,
+        gender: gender,
+        dob: dob,
+        address: address,
+        school: school,
+        institution: school,
+        department: department,
+        programme: programme,
+        level: level,
+        documents: uploadedDocs,
+        status: "Pending",
+        createdAt: new Date().toLocaleDateString()
+      });
+      
+      let appJson = compactApplicantBankForFirestore(merged);
+      localStorage.setItem("applicantBank", appJson);
+      
+      function finishSubmit() {
+        alert(
+          "✅ Application Submitted!\n\n" +
+          "Your Application ID is: " + applicantId + "\n" +
+          "Save this ID and use 'Check Student Admission & Password' on login.html once your school approves you."
+        );
+        window.location.href = "login.html";
+      }
+      
+      if (typeof asooDb !== "undefined" && asooDb) {
+        asooDb.collection("asoo_platform_data").doc("applicantBank").set({
+          data: appJson,
+          updatedAt: new Date().toISOString()
+        }).then(finishSubmit).catch(function(err) {
+          alert("⚠ Cloud sync warning: " + (err && err.message ? err.message : "Could not upload application."));
+          finishSubmit();
+        });
+      } else {
+        finishSubmit();
+      }
     }
     
     if (typeof asooDb !== "undefined" && asooDb) {
-      asooDb.collection("asoo_platform_data").doc("applicantBank").set({
-        data: appJson,
-        updatedAt: new Date().toISOString()
-      }).then(finishSubmit).catch(function() {
-        finishSubmit();
+      asooDb.collection("asoo_platform_data").doc("applicantBank").get().then(function(doc) {
+        let cloudArr = (doc.exists && doc.data().data) ? JSON.parse(doc.data().data) : null;
+        saveWithLatestCloud(cloudArr);
+      }).catch(function() {
+        saveWithLatestCloud(null);
       });
     } else {
-      finishSubmit();
+      saveWithLatestCloud(null);
     }
   });
 }
