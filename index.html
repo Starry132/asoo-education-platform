@@ -63,7 +63,7 @@
       <h3 style="margin-top:0;color:#b45309;">📢 Official School Memos & Notices</h3>
       <div id="studentMemosList"><p>Loading notices...</p></div>
     </div>
-
+<select id="course" style="display:none;"></select>
     <button
       onclick="studentExamHallPortal()"
       style="width:100%;padding:15px;font-size:18px;background:#0d6efd;color:white;border:none;border-radius:8px;cursor:pointer;margin-top:10px;">
@@ -687,6 +687,73 @@ function printMyStudentIdCard() {
       updateStudentPremiumBadges();
     });
   });
+<script>
+  (function forceRepairPaidStudentMatricAndProgramme() {
+    function runRepair() {
+      var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+      if (!student) return;
+      
+      var schoolName = (student.institution || student.school || "").trim();
+      var emailLow = (student.email || "").trim().toLowerCase();
+      var stuId = (student.studentId || "").trim().toUpperCase();
+      var nameLow = (student.fullName || "").trim().toLowerCase();
+      
+      var pools = []
+        .concat(JSON.parse(localStorage.getItem("studentAccounts")) || [])
+        .concat(JSON.parse(localStorage.getItem("applicantBank")) || [])
+        .concat(JSON.parse(localStorage.getItem("studentBank")) || []);
+      
+      var rec = pools.find(function(r) {
+        if (!r || typeof r !== "object") return false;
+        return (stuId && (r.studentId || "").trim().toUpperCase() === stuId) ||
+          (emailLow && (r.email || "").trim().toLowerCase() === emailLow) ||
+          (nameLow && (r.fullName || "").trim().toLowerCase() === nameLow);
+      });
+      
+      if (rec) {
+        if (rec.matricNumber) student.matricNumber = rec.matricNumber;
+        if (rec.officialAdmissionNumber) student.officialAdmissionNumber = rec.officialAdmissionNumber;
+        if (rec.programme && (!student.programme || student.programme === "General")) student.programme = rec.programme;
+        if (rec.level) student.level = rec.level;
+        if (rec.department) student.department = rec.department;
+      }
+      
+      var offNo = (student.matricNumber || student.officialAdmissionNumber || "").trim();
+      if (!offNo) {
+        var fees = JSON.parse(localStorage.getItem("feeBank")) || [];
+        var paidFee = fees.find(function(f) {
+          if (!f || f.status !== "Paid") return false;
+          return (stuId && (f.studentId || "").trim().toUpperCase() === stuId) ||
+            (emailLow && (f.studentEmail || "").trim().toLowerCase() === emailLow) ||
+            (nameLow && (f.studentName || "").trim().toLowerCase() === nameLow);
+        });
+        if (paidFee && typeof assignMatricNumberOnFeeCleared === "function") {
+          offNo = assignMatricNumberOnFeeCleared(paidFee) || "";
+          if (offNo) {
+            student.matricNumber = offNo;
+            student.officialAdmissionNumber = offNo;
+          }
+        }
+      }
+      
+      localStorage.setItem("loggedInStudent", JSON.stringify(student));
+      
+      var isSec = typeof isSchoolSecondaryOrPrimary === "function" && isSchoolSecondaryOrPrimary(schoolName);
+      var lblEl = document.getElementById("profileOfficialNoLabel");
+      var noEl = document.getElementById("profileOfficialNo");
+      var progEl = document.getElementById("profileProgramme");
+      var lvlEl = document.getElementById("profileLevel");
+      
+      if (lblEl) lblEl.textContent = isSec ? "Admission Number" : "Matric Number";
+      if (noEl && offNo) noEl.textContent = offNo;
+      if (progEl && student.programme) progEl.textContent = student.programme;
+      if (lvlEl && student.level) lvlEl.textContent = student.level;
+    }
+    
+    runRepair();
+    setTimeout(runRepair, 900);
+    setTimeout(runRepair, 2200);
+  })();
 </script>
 </body>
 
