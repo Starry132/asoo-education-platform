@@ -1,5 +1,5 @@
 /* =========================================
-   ASOO EDUCATION PLATFORM — SMART PREMIUM FEATURE GATE
+   ASOO EDUCATION PLATFORM — SMART PREMIUM FEATURE GATE (PART 1 OF 2)
 ========================================= */
 
 const GATE_SETTING_KEY = "asoo_premium_gate_enabled";
@@ -87,7 +87,7 @@ function checkStudentCanAccessFeature(featureName) {
   }
   
   if (featureName === "CBT Exam") {
-    let results = JSON.parse(localStorage.getItem("cbtResults")) || [];
+    let results = JSON.parse(localStorage.getItem("practiceResults")) || [];
     let studentEmail = (student.email || "").trim().toLowerCase();
     let studentName = (student.fullName || "").trim().toLowerCase();
     
@@ -109,11 +109,14 @@ function checkStudentCanAccessFeature(featureName) {
   if (typeof studentPremiumPortal === "function") studentPremiumPortal();
   return false;
 }
+/* =========================================
+   ASOO EDUCATION PLATFORM — SMART PREMIUM FEATURE GATE (PART 2 OF 2)
+========================================= */
 
 function showSchoolUpgradeGateAlert(featureTitle) {
   alert(
     "🔒 " + featureTitle + " is a School Premium Pro feature.\n\n" +
-    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or PREM-XXXXXX PIN) to unlock Role Offices, Staff Manager, Batch Exams, Clearance, and Unlimited Students."
+    "Upgrade your school via '⭐ School Subscription Upgrade' (Bank Transfer or SCH-XXXXXX PIN) to unlock Role Offices, Staff Manager, Batch Exams, Clearance, and Unlimited Students."
   );
   if (typeof schoolSubscriptionPortal === "function") {
     schoolSubscriptionPortal();
@@ -167,66 +170,73 @@ function showSchoolUpgradeGateAlert(featureTitle) {
   }
   
   function unlockAllButtons() {
-  var lockedBtns = document.querySelectorAll('button[data-pro-locked="1"]');
-  lockedBtns.forEach(function(btn) {
-    btn.removeAttribute("data-pro-locked");
-    btn.innerHTML = btn.textContent.replace("🔒 Pro", "").trim();
-  });
-}
-
-function syncAndLock() {
-  var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if (mySchool && schoolHasActiveProSubscription(mySchool)) {
-    unlockAllButtons();
-    return;
+    var lockedBtns = document.querySelectorAll('button[data-pro-locked="1"]');
+    lockedBtns.forEach(function(btn) {
+      btn.removeAttribute("data-pro-locked");
+      btn.innerHTML = btn.textContent.replace("🔒 Pro", "").trim();
+    });
   }
   
-  if (typeof asooDb !== "undefined" && asooDb) {
-    Promise.all([
-      asooDb.collection("asoo_platform_data").doc("premiumBank").get(),
-      asooDb.collection("asoo_platform_data").doc(GATE_SETTING_KEY).get()
-    ]).then(function(docs) {
-      if (docs[0].exists && docs[0].data().data) {
-        localStorage.setItem("premiumBank", docs[0].data().data);
-      }
-      if (docs[1].exists && docs[1].data().data !== undefined) {
-        localStorage.setItem(GATE_SETTING_KEY, docs[1].data().data);
-      }
-      var latestSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-      if (latestSchool && schoolHasActiveProSubscription(latestSchool)) {
-        unlockAllButtons();
-      } else {
+  function syncAndLock() {
+    var mySchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+    if (mySchool && schoolHasActiveProSubscription(mySchool)) {
+      unlockAllButtons();
+      return;
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      Promise.all([
+        asooDb.collection("asoo_platform_data").doc("premiumBank").get(),
+        asooDb.collection("asoo_platform_data").doc(GATE_SETTING_KEY).get()
+      ]).then(function(docs) {
+        if (docs[0].exists && docs[0].data().data) {
+          localStorage.setItem("premiumBank", docs[0].data().data);
+        }
+        if (docs[1].exists && docs[1].data().data !== undefined) {
+          localStorage.setItem(GATE_SETTING_KEY, docs[1].data().data);
+        }
+        var latestSchool = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+        if (latestSchool && schoolHasActiveProSubscription(latestSchool)) {
+          unlockAllButtons();
+        } else {
+          applyLocks();
+        }
+      }).catch(function() {
         applyLocks();
-      }
-    }).catch(function() {
+      });
+    } else {
       applyLocks();
-    });
-  } else {
-    applyLocks();
+    }
   }
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", syncAndLock);
-} else {
-  syncAndLock();
-}
-
-var obs = new MutationObserver(function() {
-  var s = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
-  if (s && schoolHasActiveProSubscription(s)) {
-    unlockAllButtons();
+  
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncAndLock);
   } else {
-    applyLocks();
+    syncAndLock();
   }
-});
-if (document.body) {
-  obs.observe(document.body, { childList: true, subtree: true });
-}
-setTimeout(syncAndLock, 700);
+  
+  var obs = new MutationObserver(function() {
+    var s = typeof getActiveUserSchool === "function" ? getActiveUserSchool() : "";
+    if (s && schoolHasActiveProSubscription(s)) {
+      unlockAllButtons();
+    } else {
+      applyLocks();
+    }
+  });
+  if (document.body) {
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+  setTimeout(syncAndLock, 700);
 })();
 
 window.addEventListener("load", function() {
+  var stu = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  var feesCleared = stu && typeof hasStudentClearedSchoolFees === "function" && hasStudentClearedSchoolFees(stu);
+  if (feesCleared) {
+    var clrBtn = document.getElementById("studentClearanceBtn");
+    if (clrBtn) clrBtn.innerHTML = "🎓 Student Clearance";
+  }
+  
   if (typeof startTest === "function") {
     const origStartTest = startTest;
     startTest = function() {
@@ -244,7 +254,9 @@ window.addEventListener("load", function() {
   if (typeof studentClearancePortal === "function") {
     const origClearance = studentClearancePortal;
     studentClearancePortal = function() {
-      if (!checkStudentCanAccessFeature("Student Clearance")) return;
+      var activeStu = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+      var paid = activeStu && typeof hasStudentClearedSchoolFees === "function" && hasStudentClearedSchoolFees(activeStu);
+      if (!paid && !checkStudentCanAccessFeature("Student Clearance")) return;
       origClearance();
     };
   }
