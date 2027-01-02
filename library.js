@@ -311,7 +311,7 @@ window.openStudentMaterial = function(id) {
 window.addEventListener("load", migratePracticeResultsFromOfficial);
 
 /* =========================================
-   SELF-STUDY PRACTICE CBT INSIDE STUDY LIBRARY
+   SELF-STUDY MULTI-SECTION PRACTICE CBT INSIDE STUDY LIBRARY
 ========================================= */
 
 (function mountPracticeBoxInStudyLibrary() {
@@ -320,21 +320,44 @@ window.addEventListener("load", migratePracticeResultsFromOfficial);
     if (typeof origStudentLibrary === "function") {
       origStudentLibrary();
     }
-    setTimeout(function() {
+    
+    function renderPracticeSection() {
       var appEl = document.getElementById("app");
       if (!appEl) return;
       var card = appEl.querySelector(".card");
       var scoreBtn = card ? card.querySelector("button[onclick*='viewLibraryPracticeScores']") : null;
       if (!card || !scoreBtn || document.getElementById("libSelfStudyTestBox")) return;
       
+      var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null") || {};
+      var mySchool = (student.institution || student.school || "").trim();
+      var easySets = (JSON.parse(localStorage.getItem("easyCbtBank")) || []).filter(function(s) {
+        return s && (!mySchool || libSameSchool(s.institution || s.school, mySchool));
+      });
+      
+      var setsHtml = "";
+      if (easySets.length > 0) {
+        setsHtml += '<div style="margin-bottom:12px;">';
+        easySets.forEach(function(s) {
+          setsHtml += '<div style="background:white;border:1px solid #bbf7d0;padding:10px;border-radius:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;">';
+          setsHtml += '<div><b>⚡ ' + s.course + ' — ' + s.title + '</b><br><small style="color:#555;">' + (s.questions ? s.questions.length : 0) + ' Questions • Objective, Gap & Essay • No Timer</small></div>';
+          setsHtml += '<button onclick="launchLibraryEasyPractice(\'' + s.id + '\')" style="background:#15803d;color:white;padding:8px 14px;flex-shrink:0;">▶️ Practice</button>';
+          setsHtml += '</div>';
+        });
+        setsHtml += '</div>';
+      } else {
+        setsHtml += '<p style="font-size:13px;color:#666;margin:0 0 10px 0;">No multi-section practice sets posted yet. You can still practice by course below:</p>';
+      }
+      
       var box = document.createElement("div");
       box.id = "libSelfStudyTestBox";
       box.style.cssText = "background:#f0fdf4;border:2px solid #28a745;padding:14px;border-radius:10px;margin-bottom:14px;";
       box.innerHTML =
-        '<h3 style="margin:0 0 8px 0;color:#15803d;">📝 Self-Study Practice Test</h3>' +
-        '<p style="margin:0 0 10px 0;font-size:13px;color:#555;">Select a course/subject below to practice before your official school exam.</p>' +
-        '<select id="course" style="margin-bottom:10px;"></select>' +
-        '<button id="startTestBtn" onclick="startTest()" style="width:100%;padding:14px;font-size:16px;background:#28a745;color:white;border:none;border-radius:8px;cursor:pointer;">📝 Start Practice Test</button>';
+        '<h3 style="margin:0 0 6px 0;color:#15803d;">⚡ Self-Study Practice CBT (Untimed • No PIN)</h3>' +
+        '<p style="margin:0 0 10px 0;font-size:13px;color:#555;">Practice <b>Objective</b>, <b>Fill-in-the-Gap</b>, and <b>Essay</b> questions at your own pace before your real school exam.</p>' +
+        setsHtml +
+        '<label style="font-size:13px;"><b>Or Quick Course Practice (MCQ):</b></label>' +
+        '<select id="course" style="margin:6px 0 10px 0;"></select>' +
+        '<button id="startTestBtn" onclick="startTest()" style="width:100%;padding:12px;font-size:15px;background:#28a745;color:white;border:none;border-radius:8px;cursor:pointer;">📝 Start Quick Course Practice</button>';
       
       card.insertBefore(box, scoreBtn);
       
@@ -344,6 +367,15 @@ window.addEventListener("load", migratePracticeResultsFromOfficial);
       if (typeof updateStudentPremiumBadges === "function") {
         updateStudentPremiumBadges();
       }
-    }, 120);
+    }
+    
+    if (typeof asooDb !== "undefined" && asooDb) {
+      asooDb.collection("asoo_platform_data").doc("easyCbtBank").get().then(function(doc) {
+        if (doc.exists && doc.data().data) localStorage.setItem("easyCbtBank", doc.data().data);
+        setTimeout(renderPracticeSection, 120);
+      }).catch(function() { setTimeout(renderPracticeSection, 120); });
+    } else {
+      setTimeout(renderPracticeSection, 120);
+    }
   };
 })();

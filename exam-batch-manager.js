@@ -1088,3 +1088,112 @@ window.enterScheduledBatch = function(examId, batchIdx) {
     return origSetItem.call(this, key, val);
   };
 })();
+
+/* =========================================
+   CLEAN SCHEDULED EXAMS HALL + NO-TIMER LIBRARY PRACTICE RUNNER + ANTI-AUTOFILL
+========================================= */
+
+// 1. Keep "Scheduled Exams" strictly for Real School Exams (Easy Practice CBT moves into Study Library)
+window.studentExamHallPortal = function() {
+  var student = JSON.parse(localStorage.getItem("loggedInStudent") || "null");
+  if (!student) {
+    alert("Please login first.");
+    window.location.href = "student-login.html";
+    return;
+  }
+  var school = student.institution || student.school || "";
+  var now = Date.now();
+  
+  var exams = getScheduledExams().filter(function(ex) {
+    return ebSame(ex.school || ex.institution, school);
+  });
+  
+  var html = '<div class="card">';
+  if (typeof buildSchoolBrandBanner === "function") {
+    html += buildSchoolBrandBanner(school, "Official Examination Hall");
+  }
+  html += '<h2>🕒 Scheduled School Examinations</h2>';
+  html += '<p><b>Institution:</b> ' + school + ' • <i>For self-study practice tests, open 📚 Study Library.</i></p><hr>';
+  
+  html += '<h3>🔒 Real School Exams (Hall PIN + Exam Card Required)</h3>';
+  if (exams.length === 0) {
+    html += '<p style="color:#666;">No scheduled exams posted by your school yet.</p>';
+  } else {
+    exams.forEach(function(ex) {
+      html += '<div style="border:1px solid #ddd;padding:12px;border-radius:10px;margin-bottom:10px;">';
+      html += '<b>' + ex.course + ' — ' + ex.title + '</b> (' + ex.durationMins + ' mins)<br>';
+      (ex.batches || []).forEach(function(b, bIdx) {
+        var openNow = now >= new Date(b.start).getTime() && now <= new Date(b.end).getTime();
+        var state = now < new Date(b.start).getTime() ?
+          "🔒 Opens " + b.start.replace("T", " ") :
+          (openNow ? "🟢 Open Now" : "⛔ Closed");
+        html += '<div style="margin-top:8px;"><b>' + b.name + '</b> • ' + state + ' ';
+        if (openNow) {
+          html += '<button onclick="enterScheduledBatch(\'' + ex.id + '\',' + bIdx + ')" style="background:#28a745;color:white;">Enter Exam Hall</button>';
+        }
+        html += '</div>';
+      });
+      html += '</div>';
+    });
+  }
+  
+  html += '<br><button onclick="location.reload()">🏠 Dashboard</button></div>';
+  document.getElementById("app").innerHTML = html;
+};
+
+// 2. Launch Easy Practice CBT from Study Library with NO PIN, NO Batches, and NO Timer
+window.launchLibraryEasyPractice = function(setId) {
+  var set = getEasyCbtSets().find(function(s) { return s.id === setId; });
+  if (!set) return;
+  startEasyRunner({
+    isRealExam: false,
+    noTimer: true,
+    fromLibrary: true,
+    examId: set.id,
+    title: set.title,
+    course: set.course,
+    questions: set.questions.slice(),
+    endTime: null
+  });
+};
+
+// 3. Wrap startEasyRunner to disable browser autofill/spellcheck hints & support No-Timer mode
+(function enhanceEasyRunnerSecurityAndNoTimer() {
+  var origRunner = typeof window.startEasyRunner === "function" ? window.startEasyRunner : null;
+  if (!origRunner) return;
+  
+  window.startEasyRunner = function(cfg) {
+    origRunner(cfg);
+    
+    setTimeout(function() {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+      
+      // Disable browser autofill, predictive suggestions, and spellcheck so answers are never exposed
+      var fields = appEl.querySelectorAll("input, textarea, form");
+      fields.forEach(function(el) {
+        el.setAttribute("autocomplete", "off");
+        el.setAttribute("autocorrect", "off");
+        el.setAttribute("autocapitalize", "off");
+        el.setAttribute("spellcheck", "false");
+        if (el.tagName === "TEXTAREA" || el.type === "text") {
+          el.setAttribute("placeholder", "Type your answer here...");
+        }
+      });
+      
+      // If launched as a Study Library Practice Test (noTimer: true), stop countdown & show untimed badge
+      if (cfg && cfg.noTimer) {
+        if (typeof activeEasyTimer !== "undefined" && activeEasyTimer) {
+          clearInterval(activeEasyTimer);
+        }
+        var timerEls = appEl.querySelectorAll("h3, div, span, p");
+        timerEls.forEach(function(node) {
+          if (node.children.length === 0 && /time\s*left|timer|\d{2}:\d{2}/i.test(node.textContent || "")) {
+            node.textContent = "🧘 Untimed Self-Study Practice (Objective • Fill-in-the-Gap • Essay)";
+            node.style.color = "#15803d";
+          }
+        });
+      }
+    }, 60);
+  };
+})();
